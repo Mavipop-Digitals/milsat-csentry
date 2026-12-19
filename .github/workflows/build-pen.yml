@@ -55,34 +55,6 @@ jobs:
           }
           if (-not (Get-ChildItem out -Filter *.pen)) { throw 'no .pen file was created' }
 
-      # Temporary: find which statements the CSPro compiler accepts in the Listing form file proc.
-      - name: Probe logic variants
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          $exe = Get-ChildItem -Path C:\CSPro -Recurse -Filter CSEntry.exe | Select-Object -First 1 -ExpandProperty FullName
-          $utf8 = New-Object System.Text.UTF8Encoding($true)
-          $variants = [ordered]@{
-            A_errmsg_only   = 'errmsg("hello");'
-            B_loadsetting   = 'errmsg("%s", loadsetting("milsat.lat"));'
-            C_assign_number = 'ST_LATITUDE = 5;'
-            D_tonumber      = 'ST_LATITUDE = tonumber("5");'
-            E_string_var    = 'string s = loadsetting("milsat.lat"); errmsg("%s", s);'
-          }
-          foreach ($name in $variants.Keys) {
-            $dir = "probe-$name"
-            Copy-Item 'examples\1 - Data Entry\Listing Menu with Map' $dir -Recurse
-            $apcPath = (Resolve-Path "$dir\Listing\Listing.ent.apc").Path
-            $apc = [System.IO.File]::ReadAllText($apcPath)
-            $hook = "PROC STRUCTURES_FF`r`npreproc`r`n`t" + $variants[$name] + "`r`n"
-            $apc = $apc.Replace("PROC STRUCTURES_FF`r`n", $hook).Replace("PROC STRUCTURES_FF`n", $hook)
-            [System.IO.File]::WriteAllText($apcPath, $apc, $utf8)
-            $ent = (Resolve-Path "$dir\Listing\Listing.ent").Path
-            $p = Start-Process -FilePath $exe -ArgumentList "`"$ent`"", '/pen' -PassThru
-            if ($p.WaitForExit(40000)) { "$name : compiled" } else { $p.Kill(); "$name : REJECTED" }
-            Start-Sleep -Seconds 2
-          }
-
       # A copy of the Listing example whose first screen reads the values the Milsat map step stores,
       # zipped with a pff and milsat.json the way a deployed package carries them.
       - name: Build the Milsat test package
@@ -95,14 +67,21 @@ jobs:
 
           $apcPath = (Resolve-Path "$work\Listing\Listing.ent.apc").Path
           $apc = [System.IO.File]::ReadAllText($apcPath)
+          # the form file proc can read settings but not assign fields, so the fields are filled in the location field's own proc
           $hook = "PROC STRUCTURES_FF`r`npreproc`r`n" +
-            "`tST_LATITUDE = tonumber(loadsetting(`"milsat.lat`"));`r`n" +
-            "`tST_LONGITUDE = tonumber(loadsetting(`"milsat.lon`"));`r`n" +
             "`terrmsg(`"Milsat map step: frame %s, latitude %s, longitude %s`", loadsetting(`"milsat.frameId`"), loadsetting(`"milsat.lat`"), loadsetting(`"milsat.lon`"));`r`n"
+          $fieldHook = "PROC ST_LOCATION_PLACEHOLDER`r`nonfocus`r`n" +
+            "`tif ST_LATITUDE = notappl then`r`n" +
+            "`t`tST_LATITUDE = tonumber(loadsetting(`"milsat.lat`"));`r`n" +
+            "`t`tST_LONGITUDE = tonumber(loadsetting(`"milsat.lon`"));`r`n" +
+            "`tendif;`r`n"
           if ($apc -notmatch 'PROC STRUCTURES_FF') { throw 'PROC STRUCTURES_FF not found in the Listing logic' }
+          if ($apc -notmatch 'PROC ST_LOCATION_PLACEHOLDER') { throw 'PROC ST_LOCATION_PLACEHOLDER not found in the Listing logic' }
           $apc = $apc.Replace("PROC STRUCTURES_FF`r`n", $hook).Replace("PROC STRUCTURES_FF`n", $hook)
+          $apc = $apc.Replace("PROC ST_LOCATION_PLACEHOLDER`r`nonfocus`r`n", $fieldHook).Replace("PROC ST_LOCATION_PLACEHOLDER`nonfocus`n", $fieldHook)
+          if (([regex]::Matches($apc, 'milsat\.lon')).Count -lt 2) { throw 'the Listing logic was not patched' }
           [System.IO.File]::WriteAllText($apcPath, $apc, $utf8)
-          Select-String -Path $apcPath -Pattern 'STRUCTURES_FF' -Context 0,6 | ForEach-Object { $_.ToString() }
+          Select-String -Path $apcPath -Pattern 'milsat' -Context 0,1 | ForEach-Object { $_.ToString() }
 
           $ent = (Resolve-Path "$work\Listing\Listing.ent").Path
           $p = Start-Process -FilePath $exe -ArgumentList "`"$ent`"", '/pen' -PassThru
