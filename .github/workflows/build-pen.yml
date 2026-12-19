@@ -79,7 +79,16 @@ jobs:
           $p = Start-Process -FilePath $exe -ArgumentList "`"$ent`"", '/pen' -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); 'timed out' }
           $pen = [System.IO.Path]::ChangeExtension($ent, '.pen')
-          if (-not (Test-Path $pen)) { throw 'the patched Listing.pen was not created' }
+          # the file can appear before CSEntry has finished writing it, so wait until its size stops changing
+          $last = -1
+          for ($i = 0; $i -lt 30; $i++) {
+            $size = if (Test-Path $pen) { (Get-Item $pen).Length } else { 0 }
+            if ($size -gt 0 -and $size -eq $last) { break }
+            $last = $size
+            Start-Sleep -Seconds 2
+          }
+          if ($last -le 0) { throw 'the patched Listing.pen was not created or is empty' }
+          "patched Listing.pen is $last bytes"
 
           $pkg = 'out\MilsatListing'
           New-Item -ItemType Directory -Force -Path $pkg | Out-Null
