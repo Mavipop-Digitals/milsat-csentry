@@ -55,6 +55,34 @@ jobs:
           }
           if (-not (Get-ChildItem out -Filter *.pen)) { throw 'no .pen file was created' }
 
+      # Temporary: find which statements the CSPro compiler accepts in the Listing form file proc.
+      - name: Probe logic variants
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $exe = Get-ChildItem -Path C:\CSPro -Recurse -Filter CSEntry.exe | Select-Object -First 1 -ExpandProperty FullName
+          $utf8 = New-Object System.Text.UTF8Encoding($true)
+          $variants = [ordered]@{
+            A_errmsg_only   = 'errmsg("hello");'
+            B_loadsetting   = 'errmsg("%s", loadsetting("milsat.lat"));'
+            C_assign_number = 'ST_LATITUDE = 5;'
+            D_tonumber      = 'ST_LATITUDE = tonumber("5");'
+            E_string_var    = 'string s = loadsetting("milsat.lat"); errmsg("%s", s);'
+          }
+          foreach ($name in $variants.Keys) {
+            $dir = "probe-$name"
+            Copy-Item 'examples\1 - Data Entry\Listing Menu with Map' $dir -Recurse
+            $apcPath = (Resolve-Path "$dir\Listing\Listing.ent.apc").Path
+            $apc = [System.IO.File]::ReadAllText($apcPath)
+            $hook = "PROC STRUCTURES_FF`r`npreproc`r`n`t" + $variants[$name] + "`r`n"
+            $apc = $apc.Replace("PROC STRUCTURES_FF`r`n", $hook).Replace("PROC STRUCTURES_FF`n", $hook)
+            [System.IO.File]::WriteAllText($apcPath, $apc, $utf8)
+            $ent = (Resolve-Path "$dir\Listing\Listing.ent").Path
+            $p = Start-Process -FilePath $exe -ArgumentList "`"$ent`"", '/pen' -PassThru
+            if ($p.WaitForExit(40000)) { "$name : compiled" } else { $p.Kill(); "$name : REJECTED" }
+            Start-Sleep -Seconds 2
+          }
+
       # A copy of the Listing example whose first screen reads the values the Milsat map step stores,
       # zipped with a pff and milsat.json the way a deployed package carries them.
       - name: Build the Milsat test package
