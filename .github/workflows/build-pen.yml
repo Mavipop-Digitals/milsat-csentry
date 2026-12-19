@@ -55,10 +55,51 @@ jobs:
           }
           if (-not (Get-ChildItem out -Filter *.pen)) { throw 'no .pen file was created' }
 
+      # A copy of the Listing example whose first screen reads the values the Milsat map step stores,
+      # zipped with a pff and milsat.json the way a deployed package carries them.
+      - name: Build the Milsat test package
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path C:\CSPro -Recurse -Filter CSEntry.exe | Select-Object -First 1 -ExpandProperty FullName
+          $work = 'milsat-work'
+          Copy-Item 'examples\1 - Data Entry\Listing Menu with Map' $work -Recurse
+          $utf8 = New-Object System.Text.UTF8Encoding($true)
+
+          $apcPath = (Resolve-Path "$work\Listing\Listing.ent.apc").Path
+          $apc = [System.IO.File]::ReadAllText($apcPath)
+          $hook = "PROC STRUCTURES_FF`r`npreproc`r`n" +
+            "`tST_LATITUDE = tonumber(loadsetting(`"milsat.lat`"));`r`n" +
+            "`tST_LONGITUDE = tonumber(loadsetting(`"milsat.lon`"));`r`n" +
+            "`terrmsg(`"Milsat map step: frame %s, latitude %s, longitude %s`", loadsetting(`"milsat.frameId`"), loadsetting(`"milsat.lat`"), loadsetting(`"milsat.lon`"));`r`n"
+          if ($apc -notmatch 'PROC STRUCTURES_FF') { throw 'PROC STRUCTURES_FF not found in the Listing logic' }
+          $apc = [regex]::Replace($apc, 'PROC STRUCTURES_FF\r?\n', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $hook }, 1)
+          [System.IO.File]::WriteAllText($apcPath, $apc, $utf8)
+
+          $ent = (Resolve-Path "$work\Listing\Listing.ent").Path
+          $p = Start-Process -FilePath $exe -ArgumentList "`"$ent`"", '/pen' -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); 'timed out' }
+          $pen = [System.IO.Path]::ChangeExtension($ent, '.pen')
+          if (-not (Test-Path $pen)) { throw 'the patched Listing.pen was not created' }
+
+          $pkg = 'out\MilsatListing'
+          New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+          Copy-Item $pen $pkg\
+          $pff = @(
+            '[Run Information]', 'Version=CSPro 8.1', 'AppType=Entry', 'Description=Milsat Listing test', '',
+            '[DataEntryInit]', 'Lock=CaseListing', '',
+            '[Files]', 'Application=.\Listing.ent', 'InputData=.\Structures.csdb'
+          ) -join "`r`n"
+          [System.IO.File]::WriteAllText("$pkg\Listing.pff", $pff, $utf8)
+          '{ "geometry": "point", "enforceGeofencing": true }' | Set-Content -Path "$pkg\milsat.json" -Encoding utf8
+          Compress-Archive -Path "$pkg\*" -DestinationPath out\MilsatListing.zip -Force
+          Get-ChildItem out | Select-Object Name, Length
+
       - name: Upload .pen files
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-pen-files
-          path: out/*.pen
+          path: |
+            out/*.pen
+            out/*.zip
           if-no-files-found: warn
