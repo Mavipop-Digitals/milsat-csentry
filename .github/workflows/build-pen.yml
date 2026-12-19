@@ -20,20 +20,19 @@ jobs:
           repository: csprousers/examples
           path: examples
 
-      - name: Install CSPro
+      # The installer is an NSIS archive; unpacking it avoids running a GUI installer on the runner.
+      - name: Unpack CSPro
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri $env:CSPRO_INSTALLER_URL -OutFile cspro-installer.exe
-          $p = Start-Process -FilePath .\cspro-installer.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/DIR=C:\CSPro' -PassThru
-          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'installer timed out' }
-          "installer exit code: $($p.ExitCode)"
-          Get-ChildItem -Path C:\CSPro, 'C:\Program Files*', 'C:\Program Files (x86)' -Recurse -Filter CSEntry.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          & 'C:\Program Files\7-Zip\7z.exe' x cspro-installer.exe -oC:\CSPro -y | Select-Object -Last 4
+          Get-ChildItem -Path C:\CSPro -Recurse -Filter CSEntry.exe | Select-Object -ExpandProperty FullName
 
       - name: Compile .pen files
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Path C:\CSPro, 'C:\Program Files*', 'C:\Program Files (x86)' -Recurse -Filter CSEntry.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $exe) { throw 'CSEntry.exe not found after install' }
+          $exe = Get-ChildItem -Path C:\CSPro -Recurse -Filter CSEntry.exe | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $exe) { throw 'CSEntry.exe not found after unpacking' }
           "using $exe"
           New-Item -ItemType Directory -Force -Path out | Out-Null
           $apps = @(
