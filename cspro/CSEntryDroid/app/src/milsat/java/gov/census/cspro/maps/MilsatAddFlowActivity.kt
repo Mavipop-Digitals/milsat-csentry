@@ -108,7 +108,9 @@ class MilsatAddFlowActivity : AppCompatActivity() {
         mapView = view
         val config = MilsatAddConfig.load(EngineInterface.getInstance().applicationDirectory)
         view.options = MapOptions(mapId = "add-case", geometry = config.geometry, enforceGeofencing = config.enforceGeofencing)
-        view.workAreas = listOf(area)
+        // A frame from the service is not visible by default, and the map refuses points until a work area is shown.
+        val visibleArea = MapWorkArea(area.id, area.type, area.polygons, area.properties, initiallyVisible = true)
+        view.workAreas = listOf(visibleArea)
         view.onSave = ::returnValues
         view.controller.whenReady {
             view.controller.startDrawing()
