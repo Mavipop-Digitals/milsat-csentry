@@ -72,8 +72,9 @@ jobs:
             "`tST_LONGITUDE = tonumber(loadsetting(`"milsat.lon`"));`r`n" +
             "`terrmsg(`"Milsat map step: frame %s, latitude %s, longitude %s`", loadsetting(`"milsat.frameId`"), loadsetting(`"milsat.lat`"), loadsetting(`"milsat.lon`"));`r`n"
           if ($apc -notmatch 'PROC STRUCTURES_FF') { throw 'PROC STRUCTURES_FF not found in the Listing logic' }
-          $apc = [regex]::Replace($apc, 'PROC STRUCTURES_FF\r?\n', [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $hook }, 1)
+          $apc = $apc.Replace("PROC STRUCTURES_FF`r`n", $hook).Replace("PROC STRUCTURES_FF`n", $hook)
           [System.IO.File]::WriteAllText($apcPath, $apc, $utf8)
+          Select-String -Path $apcPath -Pattern 'STRUCTURES_FF' -Context 0,6 | ForEach-Object { $_.ToString() }
 
           $ent = (Resolve-Path "$work\Listing\Listing.ent").Path
           $p = Start-Process -FilePath $exe -ArgumentList "`"$ent`"", '/pen' -PassThru
