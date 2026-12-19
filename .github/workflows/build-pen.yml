@@ -112,7 +112,6 @@ jobs:
           Copy-Item $pen $pkg\
           $pff = @(
             '[Run Information]', 'Version=CSPro 8.1', 'AppType=Entry', 'Description=Milsat Listing test', '',
-            '[DataEntryInit]', 'Lock=CaseListing', '',
             '[Files]', 'Application=.\Listing.ent', 'InputData=.\Structures.csdb'
           ) -join "`r`n"
           [System.IO.File]::WriteAllText("$pkg\Listing.pff", $pff, $utf8)
