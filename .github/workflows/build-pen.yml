@@ -1,0 +1,65 @@
+name: Build test .pen files
+
+# Compiles sample CSPro forms (.ent) into the .pen files that CSEntry Android loads.
+# Only the Windows CSEntry can do this (CSEntry.exe <app>.ent /pen).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/build-pen]
+
+jobs:
+  pen:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CSPRO_INSTALLER_URL: https://github.com/csprousers/cspro/releases/download/v8.1.6-2026-11-09/cspro-8.1.6-windows-x86.exe
+    steps:
+      - name: Get the sample forms
+        uses: actions/checkout@v4
+        with:
+          repository: csprousers/examples
+          path: examples
+
+      - name: Install CSPro
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri $env:CSPRO_INSTALLER_URL -OutFile cspro-installer.exe
+          $p = Start-Process -FilePath .\cspro-installer.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/DIR=C:\CSPro' -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'installer timed out' }
+          "installer exit code: $($p.ExitCode)"
+          Get-ChildItem -Path C:\CSPro, 'C:\Program Files*', 'C:\Program Files (x86)' -Recurse -Filter CSEntry.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+
+      - name: Compile .pen files
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path C:\CSPro, 'C:\Program Files*', 'C:\Program Files (x86)' -Recurse -Filter CSEntry.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $exe) { throw 'CSEntry.exe not found after install' }
+          "using $exe"
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $apps = @(
+            'examples\1 - Data Entry\Geometry\Geometry.ent',
+            'examples\1 - Data Entry\Listing Menu with Map\Listing\Listing.ent',
+            'examples\1 - Data Entry\Listing Menu with Map\Menu\ListingMenu.ent'
+          )
+          foreach ($app in $apps) {
+            $full = (Resolve-Path $app).Path
+            $pen = [System.IO.Path]::ChangeExtension($full, '.pen')
+            "building $pen"
+            $p = Start-Process -FilePath $exe -ArgumentList "`"$full`"", '/pen' -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); "timed out: $app" }
+            if (Test-Path $pen) {
+              Copy-Item $pen out\
+              "created $(Split-Path $pen -Leaf) ($((Get-Item $pen).Length) bytes)"
+            } else {
+              "NOT created: $pen"
+            }
+          }
+          if (-not (Get-ChildItem out -Filter *.pen)) { throw 'no .pen file was created' }
+
+      - name: Upload .pen files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-pen-files
+          path: out/*.pen
+          if-no-files-found: warn
