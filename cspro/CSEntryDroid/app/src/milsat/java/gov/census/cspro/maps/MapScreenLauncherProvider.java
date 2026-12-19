@@ -3,6 +3,7 @@ package gov.census.cspro.maps;
 import android.app.Activity;
 import android.content.Intent;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 public class MapScreenLauncherProvider
 {
@@ -18,6 +19,12 @@ public class MapScreenLauncherProvider
         public Intent capturePolygonIntent(@NonNull Activity currentActivity)
         {
             return new Intent(currentActivity, MilsatCapturePolygonActivity.class);
+        }
+
+        @Nullable @Override
+        public Intent addFlowIntent(@NonNull Activity currentActivity)
+        {
+            return new Intent(currentActivity, MilsatAddFlowActivity.class);
         }
     };
 

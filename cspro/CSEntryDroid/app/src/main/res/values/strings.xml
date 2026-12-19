@@ -48,6 +48,7 @@
   <string name="app_startup_failure_case_missing">The case specified for modifying, %1$s, was not located in the data file.</string>
   <string name="app_startup_modify_locked">You do not have permission to modify cases.</string>
   <string name="app_startup_caselisting_locked">With the case listing locked, you must specify what case to work with in the PFF file\'s StartMode or Key attribute.</string>
+  <string name="add_flow_cancelled">No case was added because the map step was cancelled.</string>
   <string name="app_startup_failure_start_mode_missing">When launching CSEntry from an external application, you must specify the StartMode in either the Intent or the PFF File.</string>
   <string name="menu_questionnaire_change_language">Change Language</string>
   <string name="menu_questionnaire_partial_save">Partial Save</string>

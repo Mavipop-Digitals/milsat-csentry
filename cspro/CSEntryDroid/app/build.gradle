@@ -4,6 +4,14 @@ plugins {
     id 'com.google.devtools.ksp'
 }
 
+def lociApiKey = project.findProperty('loci.apiKey') ?: ''
+def localPropertiesFile = rootProject.file('local.properties')
+if (!lociApiKey && localPropertiesFile.exists()) {
+    def localProperties = new Properties()
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+    lociApiKey = localProperties.getProperty('loci.apiKey') ?: ''
+}
+
 android {
     namespace = 'gov.census.cspro.csentry'
 
@@ -41,6 +49,7 @@ android {
         milsat {
             dimension 'map'
             applicationIdSuffix ".milsat"
+            buildConfigField 'String', 'LOCI_API_KEY', "\"${lociApiKey}\""
         }
     }
 

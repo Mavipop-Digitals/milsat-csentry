@@ -759,6 +759,12 @@ public class EngineInterface
     }
 
     // system settings functions
+    public void setUserSetting(String key, String value)
+    {
+        SetUserSetting(m_nativeEngineInterfaceReference, key, value);
+    }
+    private native void SetUserSetting(long applicationReference, String key, String value);
+
     public native static String GetSystemSettingString(String setting_name, String default_value);
     public native static boolean GetSystemSettingBoolean(String setting_name, boolean default_value);
 

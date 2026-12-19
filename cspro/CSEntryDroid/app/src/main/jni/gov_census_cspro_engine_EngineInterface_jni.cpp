@@ -7,6 +7,7 @@
 #include <zToolsO/DirectoryLister.h>
 #include <zToolsO/Encoders.h>
 #include <zToolsO/Screen.h>
+#include <zUtilO/CommonStore.h>
 #include <zAppO/Properties/ApplicationProperties.h>
 #include <zMessageO/Messages.h>
 #include <zBridgeO/NPff.h>
@@ -876,6 +877,25 @@ JNIEXPORT jboolean JNICALL Java_gov_census_cspro_engine_EngineInterface_GetSyste
         JavaString::ToUtf8(*pEnv, setting_name),
         default_value
     );
+}
+
+
+/*
+* Class:     gov_census_cspro_engine_EngineInterface
+* Method:    SetUserSetting
+* Stores a value where loadsetting reads it, without going through the Action Invoker's access prompt.
+*/
+JNIEXPORT void JNICALL Java_gov_census_cspro_engine_EngineInterface_SetUserSetting
+(JNIEnv* pEnv, jobject, jlong nativeReference, jstring key, jstring value)
+{
+    auto engine = (AndroidEngineInterface*)nativeReference;
+    CommonStore* common_store = engine->GetCommonStore();
+
+    if( common_store != nullptr && common_store->IsOpen() )
+    {
+        common_store->SwitchTable(CommonStore::TableType::UserSettings);
+        common_store->PutString(JavaString::ToUtf8(*pEnv, key), JavaString::ToUtf8(*pEnv, value));
+    }
 }
 
 

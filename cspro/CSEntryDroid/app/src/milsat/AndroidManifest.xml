@@ -15,5 +15,10 @@
       android:name="gov.census.cspro.maps.MilsatCapturePolygonActivity"
       android:exported="false"
       android:configChanges="orientation|screenSize|keyboardHidden" />
+
+    <activity
+      android:name="gov.census.cspro.maps.MilsatAddFlowActivity"
+      android:exported="false"
+      android:configChanges="orientation|screenSize|keyboardHidden" />
   </application>
 </manifest>

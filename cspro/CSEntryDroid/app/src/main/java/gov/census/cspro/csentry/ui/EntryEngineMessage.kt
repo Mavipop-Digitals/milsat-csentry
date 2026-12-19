@@ -6,6 +6,8 @@ import gov.census.cspro.engine.EngineInterface
 import gov.census.cspro.engine.EngineMessage
 import gov.census.cspro.engine.IEngineMessageCompletedListener
 import gov.census.cspro.engine.PffStartModeParameter
+import gov.census.cspro.engine.functions.AddFlowFunction
+import gov.census.cspro.maps.MapScreenLauncherProvider
 
 class EntryEngineMessage internal constructor(activity: Activity?,
                                               listener: IEngineMessageCompletedListener?, val entryMessageRequestType: EntryMessageRequestType) : EngineMessage(activity, listener) {
@@ -174,7 +176,12 @@ class EntryEngineMessage internal constructor(activity: Activity?,
                 // If add mode includes a case position then launch existing case at that pos
                 engineInterface.modifyCase(casePosition)
             } else {
-                // No pos given so start new case
+                // No pos given so start new case, after the flavor's own step if it has one
+                val addFlowIntent = MapScreenLauncherProvider.get().addFlowIntent(activity)
+                if (addFlowIntent != null && !AddFlowFunction.run(activity, addFlowIntent)) {
+                    errorMessage = activity.getString(R.string.add_flow_cancelled)
+                    return false
+                }
                 engineInterface.start()
             }
         }
