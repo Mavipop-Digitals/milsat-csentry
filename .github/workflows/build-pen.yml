@@ -77,7 +77,16 @@ jobs:
 
           $ent = (Resolve-Path "$work\Listing\Listing.ent").Path
           $p = Start-Process -FilePath $exe -ArgumentList "`"$ent`"", '/pen' -PassThru
-          if (-not $p.WaitForExit(180000)) { $p.Kill(); 'timed out' }
+          if (-not $p.WaitForExit(60000)) {
+            # most likely a compile error dialog: keep a picture of it
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+            $bmp.Save("$PWD\out\compile-error.png")
+            $p.Kill()
+            'timed out, see compile-error.png'
+          }
           $pen = [System.IO.Path]::ChangeExtension($ent, '.pen')
           # the file can appear before CSEntry has finished writing it, so wait until its size stops changing
           $last = -1
@@ -111,4 +120,5 @@ jobs:
           path: |
             out/*.pen
             out/*.zip
+            out/*.png
           if-no-files-found: warn
