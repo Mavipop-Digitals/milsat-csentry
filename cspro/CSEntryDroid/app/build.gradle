@@ -31,6 +31,19 @@ android {
         }
     }
 
+    flavorDimensions = ['map']
+
+    productFlavors {
+        google {
+            dimension 'map'
+            isDefault = true
+        }
+        milsat {
+            dimension 'map'
+            applicationIdSuffix ".milsat"
+        }
+    }
+
     defaultConfig {
         applicationId "gov.census.cspro.csentry"
         minSdkVersion 24
@@ -138,4 +151,8 @@ dependencies {
 
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.documentfile:documentfile:1.1.0'
+
+    milsatImplementation 'africa.milsat.loci:loci-map-android:0.3.3'
+    testMilsatImplementation 'junit:junit:4.13.2'
+    testMilsatImplementation 'org.json:json:20230227'
 }

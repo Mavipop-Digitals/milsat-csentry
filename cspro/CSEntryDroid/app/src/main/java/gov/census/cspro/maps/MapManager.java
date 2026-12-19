@@ -58,7 +58,7 @@ public class MapManager
 
         if (needToStartActivity) {
             // Current activity is not map, start activity
-            Intent intent = new Intent(currentActivity, MapsActivity.class);
+            Intent intent = MapScreenLauncherProvider.get().showMapIntent(currentActivity);
             currentActivity.startActivity(intent);
         }
     }
