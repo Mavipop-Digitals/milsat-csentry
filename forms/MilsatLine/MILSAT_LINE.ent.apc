@@ -3,7 +3,9 @@ PROC GLOBAL
 
 PROC RECORD_ID
 preproc
-	RECORD_ID = tonumber(loadsetting("milsat.recordId"));
+	if RECORD_ID = notappl then
+		RECORD_ID = tonumber(loadsetting("milsat.recordId"));
+	endif;
 	noinput;
 
 PROC PLACE_NAME
