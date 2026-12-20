@@ -70,11 +70,16 @@ jobs:
           # the form file proc can read settings but not assign fields, so the fields are filled in the location field's own proc
           $hook = "PROC STRUCTURES_FF`r`npreproc`r`n" +
             "`terrmsg(`"Milsat map step: frame %s, latitude %s, longitude %s`", loadsetting(`"milsat.frameId`"), loadsetting(`"milsat.lat`"), loadsetting(`"milsat.lon`"));`r`n"
-          $fieldHook = "PROC ST_LOCATION_PLACEHOLDER`r`nonfocus`r`n" +
+          # the example's own location map needs the Menu app's images and uses a street basemap, so it is skipped once the Milsat map step has set the location
+          $fieldHook = "PROC ST_LOCATION_PLACEHOLDER`r`npreproc`r`n" +
             "`tif ST_LATITUDE = notappl then`r`n" +
             "`t`tST_LATITUDE = tonumber(loadsetting(`"milsat.lat`"));`r`n" +
             "`t`tST_LONGITUDE = tonumber(loadsetting(`"milsat.lon`"));`r`n" +
-            "`tendif;`r`n"
+            "`tendif;`r`n" +
+            "`tif ST_LATITUDE <> notappl and ST_LONGITUDE <> notappl then`r`n" +
+            "`t`tskip to ST_NAME;`r`n" +
+            "`tendif;`r`n" +
+            "onfocus`r`n"
           if ($apc -notmatch 'PROC STRUCTURES_FF') { throw 'PROC STRUCTURES_FF not found in the Listing logic' }
           if ($apc -notmatch 'PROC ST_LOCATION_PLACEHOLDER') { throw 'PROC ST_LOCATION_PLACEHOLDER not found in the Listing logic' }
           $apc = $apc.Replace("PROC STRUCTURES_FF`r`n", $hook).Replace("PROC STRUCTURES_FF`n", $hook)
