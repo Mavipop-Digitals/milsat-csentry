@@ -27,7 +27,13 @@ Three files travel together, always in one folder:
 - **`.pff`** says "start this form and keep the data here". It is how CSEntry finds the form.
 - **`milsat.json`** says "when someone adds a record, let them draw a point, a line or a polygon". CSEntry itself ignores this file; only the Milsat map reads it, and only because it sits next to the `.pen`.
 
-If you use a web server (CSWeb) to hand out forms, the phone downloads the same folder from the server instead of you copying it. The one thing to get right is that `milsat.json` is part of what the server hands out, next to the `.pen` and `.pff`. If it is missing, the form still opens but the map falls back to drawing a single point. Loading through CSWeb has not been tested yet with this file; the copy and file-link routes below have.
+If you use a web server (CSWeb) to hand out forms, the phone downloads the same folder from the server instead of you copying it. What the server hands out is a single zip, built by the CSPro Deploy tool from a deployment file (`.csds`). That file has a list of files, and **only the files on that list go into the zip**. So list three things: the form (`.ent`, which Deploy turns into the `.pen` for you), the `.pff`, and `milsat.json`. All three in the same folder.
+
+On the phone, CSEntry unzips the package into its own folder named after the package, and `milsat.json` lands beside the `.pen`, which is exactly where the map looks for it. On later updates the phone only replaces files that changed, so an edited `milsat.json` comes down too, as long as it is on the list and "only on first install" is not ticked for it.
+
+If `milsat.json` is left off the list, the form still opens but the map falls back to drawing a single point.
+
+This comes from reading the CSPro Deploy and sync source in this repo. It has not been run end to end through a real CSWeb server yet; the copy and file-link routes below have been tested on a device.
 
 ## The package
 
