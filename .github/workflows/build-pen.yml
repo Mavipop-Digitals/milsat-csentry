@@ -14,6 +14,9 @@ jobs:
     env:
       CSPRO_INSTALLER_URL: https://github.com/csprousers/cspro/releases/download/v8.1.6-2026-11-09/cspro-8.1.6-windows-x86.exe
     steps:
+      - name: Get the Milsat forms
+        uses: actions/checkout@v4
+
       - name: Get the sample forms
         uses: actions/checkout@v4
         with:
@@ -68,8 +71,6 @@ jobs:
           $apcPath = (Resolve-Path "$work\Listing\Listing.ent.apc").Path
           $apc = [System.IO.File]::ReadAllText($apcPath)
           # the form file proc can read settings but not assign fields, so the fields are filled in the location field's own proc
-          $hook = "PROC STRUCTURES_FF`r`npreproc`r`n" +
-            "`terrmsg(`"Milsat map step: frame %s, latitude %s, longitude %s`", loadsetting(`"milsat.frameId`"), loadsetting(`"milsat.lat`"), loadsetting(`"milsat.lon`"));`r`n"
           # the example's own location map needs the Menu app's images and uses a street basemap, so it is skipped once the Milsat map step has set the location
           $fieldHook = "PROC ST_LOCATION_PLACEHOLDER`r`npreproc`r`n" +
             "`tif ST_LATITUDE = notappl then`r`n" +
@@ -80,11 +81,9 @@ jobs:
             "`t`tskip to ST_NAME;`r`n" +
             "`tendif;`r`n" +
             "onfocus`r`n"
-          if ($apc -notmatch 'PROC STRUCTURES_FF') { throw 'PROC STRUCTURES_FF not found in the Listing logic' }
           if ($apc -notmatch 'PROC ST_LOCATION_PLACEHOLDER') { throw 'PROC ST_LOCATION_PLACEHOLDER not found in the Listing logic' }
-          $apc = $apc.Replace("PROC STRUCTURES_FF`r`n", $hook).Replace("PROC STRUCTURES_FF`n", $hook)
           $apc = $apc.Replace("PROC ST_LOCATION_PLACEHOLDER`r`nonfocus`r`n", $fieldHook).Replace("PROC ST_LOCATION_PLACEHOLDER`nonfocus`n", $fieldHook)
-          if (([regex]::Matches($apc, 'milsat\.lon')).Count -lt 2) { throw 'the Listing logic was not patched' }
+          if (([regex]::Matches($apc, 'milsat\.lon')).Count -lt 1) { throw 'the Listing logic was not patched' }
           [System.IO.File]::WriteAllText($apcPath, $apc, $utf8)
           Select-String -Path $apcPath -Pattern 'milsat' -Context 0,1 | ForEach-Object { $_.ToString() }
 
@@ -123,6 +122,43 @@ jobs:
           '{ "geometry": "point", "enforceGeofencing": true }' | Set-Content -Path "$pkg\milsat.json" -Encoding utf8
           Compress-Archive -Path "$pkg\*" -DestinationPath out\MilsatListing.zip -Force
           Get-ChildItem out | Select-Object Name, Length
+
+      # Two forms of our own that store a polygon or a line: the Milsat map step hands over the shape and a
+      # record number, which becomes the case ID so the case list can find the shape again.
+      - name: Build the Milsat polygon and line packages
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path C:\CSPro -Recurse -Filter CSEntry.exe | Select-Object -First 1 -ExpandProperty FullName
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          foreach ($name in 'MilsatPolygon', 'MilsatLine') {
+            $src = (Resolve-Path "forms\$name").Path
+            $ent = Get-ChildItem $src -Filter *.ent | Select-Object -First 1
+            $p = Start-Process -FilePath $exe -ArgumentList "`"$($ent.FullName)`"", '/pen' -PassThru
+            if (-not $p.WaitForExit(60000)) {
+              Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+              [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bmp.Save("$PWD\out\compile-error-$name.png")
+              $p.Kill()
+              throw "$name did not compile, see compile-error-$name.png"
+            }
+            $pen = [System.IO.Path]::ChangeExtension($ent.FullName, '.pen')
+            $last = -1
+            for ($i = 0; $i -lt 30; $i++) {
+              $size = if (Test-Path $pen) { (Get-Item $pen).Length } else { 0 }
+              if ($size -gt 0 -and $size -eq $last) { break }
+              $last = $size
+              Start-Sleep -Seconds 2
+            }
+            if ($last -le 0) { throw "$name.pen was not created or is empty" }
+            "$name.pen is $last bytes"
+            $pkg = "out\$name"
+            New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+            Copy-Item $pen, "$src\*.pff", "$src\milsat.json" $pkg\
+            Compress-Archive -Path "$pkg\*" -DestinationPath "out\$name.zip" -Force
+          }
+          Get-ChildItem out -Filter *.zip | Select-Object Name, Length
 
       - name: Upload .pen files
         if: always()

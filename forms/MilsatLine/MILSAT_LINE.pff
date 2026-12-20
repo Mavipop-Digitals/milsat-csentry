@@ -1,0 +1,8 @@
+﻿[Run Information]
+Version=CSPro 8.1
+AppType=Entry
+Description=Milsat line
+
+[Files]
+Application=.\MILSAT_LINE.ent
+InputData=.\MILSAT_LINE.csdb

@@ -1,0 +1,8 @@
+﻿[Run Information]
+Version=CSPro 8.1
+AppType=Entry
+Description=Milsat polygon
+
+[Files]
+Application=.\MILSAT_POLYGON.ent
+InputData=.\MILSAT_POLYGON.csdb

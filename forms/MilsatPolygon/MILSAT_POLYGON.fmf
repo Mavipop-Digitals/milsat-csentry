@@ -1,0 +1,101 @@
+﻿[FormFile]
+Version=CSPro 8.1
+Name=MILSAT_POLYGON_FF
+Label=Milsat polygon
+DefaultTextFont=-013 0000 0000 0000 0700 0000 0000 0000 0000 0000 0000 0000 0000 Arial
+FieldEntryFont=0018 0000 0000 0000 0600 0000 0000 0000 0000 0000 0000 0000 0000 Courier New
+Type=SystemControlled
+
+[Dictionaries]
+File=.\MILSAT_POLYGON.dcf
+
+[Form]
+Name=FORM001
+Label=Milsat polygon
+Level=1
+Size=830,230
+
+Item=RECORD_ID
+Item=PLACE_NAME
+Item=FRAME_ID
+Item=AREA
+Item=GEOMETRY
+
+[EndForm]
+
+[Level]
+Name=MILSAT_POLYGON_LEVEL
+Label=Milsat polygon Level
+
+[Group]
+Required=Yes
+Name=MILSAT_POLYGON_REC_FORM
+Label=Milsat polygon
+Form=1
+Max=1
+
+[Field]
+Name=RECORD_ID
+Position=300,11,700,31
+Item=RECORD_ID,MILSAT_POLYGON_DICT
+Protected=Yes
+FieldLabelType=DictionaryLabel
+DataCaptureType=TextBox
+Form=1
+
+[Text]
+Position=13,13,250,29
+Text=Record number
+
+[Field]
+Name=PLACE_NAME
+Position=300,47,700,67
+Item=PLACE_NAME,MILSAT_POLYGON_DICT
+FieldLabelType=DictionaryLabel
+DataCaptureType=TextBox
+Form=1
+
+[Text]
+Position=13,49,250,65
+Text=Name
+
+[Field]
+Name=FRAME_ID
+Position=300,83,700,103
+Item=FRAME_ID,MILSAT_POLYGON_DICT
+Protected=Yes
+FieldLabelType=DictionaryLabel
+DataCaptureType=TextBox
+Form=1
+
+[Text]
+Position=13,85,250,101
+Text=Frame
+
+[Field]
+Name=AREA
+Position=300,119,700,139
+Item=AREA,MILSAT_POLYGON_DICT
+Protected=Yes
+FieldLabelType=DictionaryLabel
+DataCaptureType=TextBox
+Form=1
+
+[Text]
+Position=13,121,250,137
+Text=Area (m2)
+
+[Field]
+Name=GEOMETRY
+Position=300,155,700,175
+Item=GEOMETRY,MILSAT_POLYGON_DICT
+Protected=Yes
+FieldLabelType=DictionaryLabel
+DataCaptureType=TextBox
+Form=1
+
+[Text]
+Position=13,157,250,173
+Text=Geometry
+
+[EndGroup]
