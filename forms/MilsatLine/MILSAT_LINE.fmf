@@ -19,7 +19,7 @@ Item=RECORD_ID
 Item=PLACE_NAME
 Item=FRAME_ID
 Item=LENGTH_M
-Item=GEOMETRY
+Item=SHAPE_JSON
 
 [EndForm]
 
@@ -86,9 +86,9 @@ Position=13,121,250,137
 Text=Length (m)
 
 [Field]
-Name=GEOMETRY
+Name=SHAPE_JSON
 Position=300,155,700,175
-Item=GEOMETRY,MILSAT_LINE_DICT
+Item=SHAPE_JSON,MILSAT_LINE_DICT
 Protected=Yes
 FieldLabelType=DictionaryLabel
 DataCaptureType=TextBox
@@ -96,6 +96,6 @@ Form=1
 
 [Text]
 Position=13,157,250,173
-Text=Geometry
+Text=Shape
 
 [EndGroup]

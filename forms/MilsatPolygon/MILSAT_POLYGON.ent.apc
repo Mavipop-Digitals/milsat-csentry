@@ -8,8 +8,8 @@ preproc
 
 PROC PLACE_NAME
 preproc
-	if AREA = notappl then
+	if AREA_M2 = notappl then
 		FRAME_ID = loadsetting("milsat.frameId");
-		AREA = tonumber(loadsetting("milsat.area"));
-		GEOMETRY = loadsetting("milsat.geometry");
+		AREA_M2 = tonumber(loadsetting("milsat.area"));
+		SHAPE_JSON = loadsetting("milsat.geometry");
 	endif;

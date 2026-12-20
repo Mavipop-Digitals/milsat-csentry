@@ -90,7 +90,7 @@
               "zeroFill": true
             },
             {
-              "name": "GEOMETRY",
+              "name": "SHAPE_JSON",
               "labels": [
                 {
                   "text": "Geometry (GeoJSON)"

@@ -77,7 +77,7 @@
               "length": 12
             },
             {
-              "name": "AREA",
+              "name": "AREA_M2",
               "labels": [
                 {
                   "text": "Area (square metres)"
@@ -90,7 +90,7 @@
               "zeroFill": true
             },
             {
-              "name": "GEOMETRY",
+              "name": "SHAPE_JSON",
               "labels": [
                 {
                   "text": "Geometry (GeoJSON)"

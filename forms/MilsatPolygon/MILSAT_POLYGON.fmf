@@ -18,8 +18,8 @@ Size=830,230
 Item=RECORD_ID
 Item=PLACE_NAME
 Item=FRAME_ID
-Item=AREA
-Item=GEOMETRY
+Item=AREA_M2
+Item=SHAPE_JSON
 
 [EndForm]
 
@@ -73,9 +73,9 @@ Position=13,85,250,101
 Text=Frame
 
 [Field]
-Name=AREA
+Name=AREA_M2
 Position=300,119,700,139
-Item=AREA,MILSAT_POLYGON_DICT
+Item=AREA_M2,MILSAT_POLYGON_DICT
 Protected=Yes
 FieldLabelType=DictionaryLabel
 DataCaptureType=TextBox
@@ -86,9 +86,9 @@ Position=13,121,250,137
 Text=Area (m2)
 
 [Field]
-Name=GEOMETRY
+Name=SHAPE_JSON
 Position=300,155,700,175
-Item=GEOMETRY,MILSAT_POLYGON_DICT
+Item=SHAPE_JSON,MILSAT_POLYGON_DICT
 Protected=Yes
 FieldLabelType=DictionaryLabel
 DataCaptureType=TextBox
@@ -96,6 +96,6 @@ Form=1
 
 [Text]
 Position=13,157,250,173
-Text=Geometry
+Text=Shape
 
 [EndGroup]

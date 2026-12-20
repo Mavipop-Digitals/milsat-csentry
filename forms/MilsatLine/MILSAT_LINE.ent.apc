@@ -11,5 +11,5 @@ preproc
 	if LENGTH_M = notappl then
 		FRAME_ID = loadsetting("milsat.frameId");
 		LENGTH_M = tonumber(loadsetting("milsat.length"));
-		GEOMETRY = loadsetting("milsat.geometry");
+		SHAPE_JSON = loadsetting("milsat.geometry");
 	endif;
