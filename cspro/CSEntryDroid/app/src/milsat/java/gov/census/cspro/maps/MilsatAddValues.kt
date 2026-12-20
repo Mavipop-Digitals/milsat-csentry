@@ -12,6 +12,9 @@ object MilsatAddValues {
 
     fun onlyLettersAndDigits(text: CharSequence): String = text.filter { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.toString()
 
+    /** The frame the point fell in; the work area carries its frame ID, and [fallback] covers a build that does not. */
+    fun frameIdOf(data: DataFromMap, fallback: String): String = (data.frameProperties["frameId"] as? String)?.takeIf { it.isNotEmpty() } ?: fallback
+
     fun from(frameId: String, data: DataFromMap): Map<String, String> {
         val values = linkedMapOf(
             "${PREFIX}frameId" to frameId,

@@ -50,4 +50,13 @@ class MilsatAddValuesTest {
     @Test fun filterStripsSigns() {
         assertEquals("bbox3463466", MilsatAddValues.onlyLettersAndDigits("bbox:3.4,6.3-466"))
     }
+
+    @Test fun theFrameThePointFellInIsReported() {
+        val d = data("""{"type":"Point","coordinates":[1,2]}""", props = mapOf("frameId" to "F2"))
+        assertEquals("F2", MilsatAddValues.frameIdOf(d, "F1"))
+    }
+
+    @Test fun withoutAFrameIdInThePropertiesTheFallbackIsUsed() {
+        assertEquals("F1", MilsatAddValues.frameIdOf(data("""{"type":"Point","coordinates":[1,2]}"""), "F1"))
+    }
 }

@@ -27,4 +27,15 @@ public class DefaultMapScreenLauncher implements MapScreenLauncher
     {
         return null;
     }
+
+    @Override
+    public boolean hasFramesMenu()
+    {
+        return false;
+    }
+
+    @Override
+    public void editFrames(@NonNull Activity currentActivity)
+    {
+    }
 }

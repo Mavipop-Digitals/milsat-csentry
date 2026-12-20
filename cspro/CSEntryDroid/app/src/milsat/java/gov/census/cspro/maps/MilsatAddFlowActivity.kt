@@ -2,22 +2,20 @@ package gov.census.cspro.maps
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.text.InputFilter
-import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import africa.milsat.loci.android.LociMapView
 import africa.milsat.loci.android.frames.Loci
 import africa.milsat.loci.core.model.DataFromMap
+import africa.milsat.loci.core.model.LocationError
 import africa.milsat.loci.core.model.MapOptions
 import africa.milsat.loci.core.workarea.MapWorkArea
 import gov.census.cspro.csentry.BuildConfig
@@ -26,13 +24,14 @@ import gov.census.cspro.engine.functions.AddFlowFunction
 import org.json.JSONObject
 
 /**
- * Runs before a new case: asks for the frame id once, shows that frame as the work area, makes the user
- * drop a point inside it, and returns the values the form needs.
+ * Runs before a new case: loads the frames saved for this form, finds the device location, makes the user
+ * drop a point inside a frame, and returns the values the form needs.
  */
 class MilsatAddFlowActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
     private var mapView: LociMapView? = null
-    private var frameId: String = ""
+    private var frameIds: List<String> = emptyList()
+    private var locationDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,107 +46,104 @@ class MilsatAddFlowActivity : AppCompatActivity() {
         root = FrameLayout(this).apply { fitsSystemWindows = true }
         setContentView(root)
 
-        val saved = prefs().getString(KEY_FRAME_ID, null)
-        if (saved != null && MilsatAddValues.isValidFrameId(saved)) loadFrame(saved) else askForFrameId(null, cancelable = true)
+        val saved = MilsatFrames.load(this, applicationDirectory())
+        if (saved.isEmpty()) askForFrames(null) else loadFrames(saved)
     }
 
-    private fun askForFrameId(error: String?, cancelable: Boolean) {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setSingleLine()
-            filters = arrayOf(InputFilter { source, start, end, _, _, _ ->
-                val kept = MilsatAddValues.onlyLettersAndDigits(source.subSequence(start, end))
-                if (kept.length == end - start) null else kept
-            })
-            setText(frameId)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Enter your frame ID")
-            .setMessage(error ?: "The map will show this frame. Points can only be placed inside it.")
-            .setView(input)
-            .setCancelable(false)
-            .setPositiveButton("Continue") { _, _ ->
-                val id = input.text.toString().trim()
-                if (MilsatAddValues.isValidFrameId(id)) loadFrame(id) else askForFrameId("A frame ID has letters and digits only.", cancelable)
-            }
-            .setNegativeButton("Cancel") { _, _ -> cancel() }
-            .show()
+    private fun applicationDirectory(): String? = EngineInterface.getInstance().applicationDirectory
+
+    private fun askForFrames(message: String?) {
+        MilsatFramesDialog.show(this, applicationDirectory(), message, allowEmpty = false, onCancel = ::cancel, onSaved = ::loadFrames)
     }
 
-    private fun loadFrame(id: String) {
-        frameId = id
-        showMessage("Loading frame $id…")
+    private fun loadFrames(ids: List<String>) {
+        frameIds = ids
+        showLoading("Loading frames…")
 
         if (BuildConfig.LOCI_API_KEY.isBlank()) {
-            askForFrameId("This build has no frames service key, so the frame cannot be loaded.", true)
+            askForFrames("This build has no frames service key, so the frames cannot be loaded.")
             return
         }
         if (!Loci.isInitialized) Loci.initialize(applicationContext, BuildConfig.LOCI_API_KEY)
-        Loci.frames.loadFrames(listOf(id)) { outcome ->
+        Loci.frames.loadFrames(ids) { outcome ->
             if (isFinishing || isDestroyed) return@loadFrames
             val result = outcome.getOrNull()
-            val area = result?.workAreas?.firstOrNull()
             when {
-                area != null -> onFrameLoaded(area)
-                result != null -> askForFrameId("No frame with the ID $id was found.", true)
-                else -> askForFrameId(outcome.errorOrNull()?.message ?: "The frame could not be loaded.", true)
+                result != null && result.workAreas.isNotEmpty() -> showMap(result.workAreas, result.missingIds)
+                result != null -> askForFrames("No frame was found for: ${ids.joinToString(", ")}")
+                else -> askForFrames(outcome.errorOrNull()?.message ?: "The frames could not be loaded.")
             }
         }
     }
 
-    private fun onFrameLoaded(area: MapWorkArea) {
-        prefs().edit().putString(KEY_FRAME_ID, frameId).apply()
-        showMap(area)
-    }
-
-    private fun showMap(area: MapWorkArea) {
+    private fun showMap(areas: List<MapWorkArea>, missing: List<String>) {
         root.removeAllViews()
         mapView?.release()
 
         val view = LociMapView(this)
         mapView = view
-        val config = MilsatAddConfig.load(EngineInterface.getInstance().applicationDirectory)
+        val config = MilsatAddConfig.load(applicationDirectory())
         view.options = MapOptions(mapId = "add-case", geometry = config.geometry, enforceGeofencing = config.enforceGeofencing)
         // A frame from the service is not visible by default, and the map refuses points until a work area is shown.
-        val visibleArea = MapWorkArea(area.id, area.type, area.polygons, area.properties, initiallyVisible = true)
-        view.workAreas = listOf(visibleArea)
+        view.workAreas = areas.map { MapWorkArea(it.id, it.type, it.polygons, it.properties, initiallyVisible = true) }
         view.onSave = ::returnValues
+        view.onLocationFound = { _, _ -> locationDialog?.dismiss() }
+        view.onError = { error, _ -> if (error is LocationError) showLocationFailed(error.message) }
         view.controller.whenReady {
             view.controller.startDrawing()
-            view.controller.zoomToWorkArea(area.id)
+            areas.firstOrNull()?.let { view.controller.zoomToWorkArea(it.id) }
+            findLocation()
         }
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0xCC000000.toInt())
-            setPadding(24, 12, 24, 12)
-        }
-        bar.addView(TextView(this).apply {
-            text = "Frame $frameId"
-            setTextColor(0xFFFFFFFF.toInt())
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(Button(this).apply {
-            text = "Change"
-            setOnClickListener { askForFrameId(null, true) }
-        })
-        column.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // The map sits below the bar so its own top-right buttons are not covered.
-        column.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        if (missing.isNotEmpty()) Toast.makeText(this, "No frame found for: ${missing.joinToString(", ")}", Toast.LENGTH_LONG).show()
     }
 
-    private fun showMessage(text: String) {
+    /** The map refuses a point until it has the device position, so the user waits here rather than meeting "User location not set". */
+    private fun findLocation() {
+        locationDialog?.dismiss()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(64, 48, 64, 48)
+            addView(ProgressBar(context))
+            addView(TextView(context).apply {
+                text = "Getting your location…"
+                setPadding(48, 0, 0, 0)
+            })
+        }
+        locationDialog = AlertDialog.Builder(this).setView(row).setCancelable(false).show()
+        mapView?.controller?.locateMe(moveCamera = false)
+    }
+
+    private fun showLocationFailed(reason: String?) {
+        locationDialog?.dismiss()
+        if (isFinishing || isDestroyed) return
+        locationDialog = AlertDialog.Builder(this)
+            .setTitle("Location not found")
+            .setMessage((reason ?: "Your location could not be found.") + "\nA point can only be placed once your location is known.")
+            .setCancelable(false)
+            .setPositiveButton("Try again") { _, _ -> findLocation() }
+            .setNegativeButton("Cancel") { _, _ -> cancel() }
+            .show()
+    }
+
+    private fun showLoading(text: String) {
         root.removeAllViews()
-        root.addView(TextView(this).apply {
-            this.text = text
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(ProgressBar(context))
+            addView(TextView(context).apply {
+                this.text = text
+                gravity = Gravity.CENTER
+                setPadding(0, 32, 0, 0)
+            })
+        }
+        root.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     private fun returnValues(data: DataFromMap) {
-        val values = JSONObject(MilsatAddValues.from(frameId, data))
+        val values = JSONObject(MilsatAddValues.from(MilsatAddValues.frameIdOf(data, frameIds.singleOrNull().orEmpty()), data))
         setResult(Activity.RESULT_OK, Intent().putExtra(AddFlowFunction.EXTRA_VALUES, values.toString()))
         finish()
     }
@@ -166,15 +162,9 @@ class MilsatAddFlowActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        locationDialog?.dismiss()
         mapView?.release()
         mapView = null
         super.onDestroy()
-    }
-
-    private fun prefs() = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private companion object {
-        const val PREFS = "milsat_add_flow"
-        const val KEY_FRAME_ID = "frameId"
     }
 }

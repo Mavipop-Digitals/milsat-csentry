@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import gov.census.cspro.engine.EngineInterface;
 
 public class MapScreenLauncherProvider
 {
@@ -25,6 +26,18 @@ public class MapScreenLauncherProvider
         public Intent addFlowIntent(@NonNull Activity currentActivity)
         {
             return new Intent(currentActivity, MilsatAddFlowActivity.class);
+        }
+
+        @Override
+        public boolean hasFramesMenu()
+        {
+            return true;
+        }
+
+        @Override
+        public void editFrames(@NonNull Activity currentActivity)
+        {
+            MilsatFramesDialog.INSTANCE.show(currentActivity, EngineInterface.getInstance().getApplicationDirectory(), null, true, () -> kotlin.Unit.INSTANCE, ids -> kotlin.Unit.INSTANCE);
         }
     };
 

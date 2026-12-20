@@ -20,6 +20,9 @@
         android:enabled="true"
         android:title="@string/menu_cases_list_case_labels"/>
     <item
+        android:id="@+id/menuitem_cases_frames"
+        android:title="@string/menu_cases_list_frames"/>
+    <item
         android:id="@+id/menuitem_cases_action_search"
         android:icon="@drawable/ic_menu_cspro_search"
         csentry:showAsAction="always"

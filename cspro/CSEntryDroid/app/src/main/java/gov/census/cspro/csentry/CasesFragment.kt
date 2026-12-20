@@ -180,6 +180,7 @@ class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListe
         searchView.setOnQueryTextListener(this)
         menu.findItem(R.id.menuitem_cases_sync).isVisible = EngineInterface.getInstance().HasSync()
         menu.findItem(R.id.menuitem_cases_help).isVisible = EngineInterface.GetSystemSettingBoolean(SystemSettings.MenuHelp, true)
+        menu.findItem(R.id.menuitem_cases_frames).isVisible = MapScreenLauncherProvider.get().hasFramesMenu()
     }
 
     @Deprecated("Deprecated in Java")
@@ -205,6 +206,10 @@ class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListe
             }
             R.id.menuitem_cases_sync -> {
                 syncApp()
+                return true
+            }
+            R.id.menuitem_cases_frames -> {
+                activity?.let { MapScreenLauncherProvider.get().editFrames(it) }
                 return true
             }
             R.id.menuitem_cases_help -> {
