@@ -10,6 +10,14 @@ The shared runtime is coded in C++20, with the [NDK](https://developer.android.c
 
 Details about building CSPro, as well as information about the codebase and programming principles, are available in [BUILD.md](https://github.com/csprousers/cspro/blob/dev/BUILD.md).
 
+## Milsat map variant
+
+This fork adds **CSEntry Milsat**, a variant that opens a satellite map before a new case starts. The user drops a point inside their own frames, and the form opens with the location and the frame's details already filled in.
+
+<img src="docs/milsat-map/images/07-point-placed.jpg" alt="A point placed inside a frame on the Milsat map" width="240" />
+
+- [User guide: using the Milsat map in CSEntry](docs/milsat-map/README.md): the full flow with screenshots, how to set the frames for a form, and how to set a form up to use the location.
+
 ----
 
 Released versions of the software are available at the following sites:
