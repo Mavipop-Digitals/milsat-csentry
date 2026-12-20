@@ -12,6 +12,12 @@ if (!lociApiKey && localPropertiesFile.exists()) {
     lociApiKey = localProperties.getProperty('loci.apiKey') ?: ''
 }
 
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace = 'gov.census.cspro.csentry'
 
@@ -65,8 +71,25 @@ android {
         }
     }
 
+    signingConfigs {
+        debug {
+            storeFile file("../debug.keystore")
+        }
+        if (keystorePropertiesFile.exists()) {
+            release {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.release
+            }
             minifyEnabled false
             ndk.debugSymbolLevel = 'full'
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
@@ -94,12 +117,6 @@ android {
 
             // Use the same build folder as the Visual Studio builds
             buildStagingDirectory "${rootProject.projectDir}/../../build/android-ndk"
-        }
-    }
-
-    signingConfigs {
-        debug {
-            storeFile file("../debug.keystore")
         }
     }
 
@@ -161,7 +178,7 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.documentfile:documentfile:1.1.0'
 
-    milsatImplementation 'africa.milsat.loci:loci-map-android:0.3.3'
+    milsatImplementation 'africa.milsat.loci:loci-map-android:0.3.4'
     testMilsatImplementation 'junit:junit:4.13.2'
     testMilsatImplementation 'org.json:json:20230227'
 }
