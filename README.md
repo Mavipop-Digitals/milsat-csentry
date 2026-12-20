@@ -12,11 +12,25 @@ Details about building CSPro, as well as information about the codebase and prog
 
 ## Milsat map variant
 
-This fork adds **CSEntry Milsat**, a variant that opens a satellite map before a new case starts. The user drops a point inside their own frames, and the form opens with the location and the frame's details already filled in.
+This fork adds **CSEntry Milsat**, a variant that opens a satellite map before a new case starts. The user drops a point inside their own frames, and the form opens with the location and the frame's details already filled in. It installs next to the normal CSEntry and does not replace it.
 
-<img src="docs/milsat-map/images/07-point-placed.jpg" alt="A point placed inside a frame on the Milsat map" width="240" />
+<img src="milsat-docs/images/07-point-placed.jpg" alt="A point placed inside a frame on the Milsat map" width="240" />
 
-- [User guide: using the Milsat map in CSEntry](docs/milsat-map/README.md): the full flow with screenshots, how to set the frames for a form, and how to set a form up to use the location.
+How it works for the user:
+
+1. Open a form, then use the three-dot menu on the case list and choose **Frames**. Type your frame ID, or several separated by commas. Each form keeps its own frames.
+2. Tap **Add**. The app loads the frames and finds the phone's location first.
+3. Tap inside the blue frame outline to place the point, then **Save**.
+4. The form opens with the point, the frame ID and the frame's state, LGA, ward and zone already available.
+
+The map only accepts a point inside one of the form's frames, and only when the phone itself is inside it.
+
+The full documentation, with a screenshot for every step, is in [milsat-docs](milsat-docs/README.md) (a Mintlify site in the same layout as the LOCI docs):
+
+- [Using the app](milsat-docs/using-the-app.mdx)
+- [Frames](milsat-docs/frames.mdx)
+- [Setting up a form](milsat-docs/form-setup.mdx)
+- [Troubleshooting](milsat-docs/troubleshooting.mdx)
 
 ----
 

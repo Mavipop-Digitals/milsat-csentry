@@ -1,0 +1,51 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "name": "CSEntry Milsat",
+  "logo": {
+    "light": "/logo/light.png",
+    "dark": "/logo/dark.png",
+    "href": "https://loci.ng"
+  },
+  "favicon": "/favicon.svg",
+  "theme": "mint",
+  "colors": {
+    "primary": "#0A0A0A",
+    "light": "#F5F5F5",
+    "dark": "#0A0A0A"
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "icon": "book-open",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": [
+              "index",
+              "using-the-app"
+            ]
+          },
+          {
+            "group": "Frames",
+            "pages": [
+              "frames"
+            ]
+          },
+          {
+            "group": "For form designers",
+            "pages": [
+              "form-setup"
+            ]
+          },
+          {
+            "group": "Help",
+            "pages": [
+              "troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
