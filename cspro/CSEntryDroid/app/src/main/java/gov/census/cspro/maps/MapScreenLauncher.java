@@ -21,4 +21,10 @@ public interface MapScreenLauncher
     boolean hasFramesMenu();
     /** Runs when the Frames entry of the case list menu is chosen. */
     void editFrames(@NonNull Activity currentActivity);
+    /** Whether the case list can show its cases on a map screen of its own. */
+    boolean hasRecordsMap();
+    /** Shows the cases on the map, zoomed to {@code focus} when it is not null. */
+    void viewRecordsOnMap(@NonNull Activity currentActivity, @NonNull java.util.List<gov.census.cspro.data.CaseSummary> cases, @Nullable gov.census.cspro.data.CaseSummary focus);
+    /** Tells the map flavor which cases exist, so it can forget shapes whose case is gone. */
+    void casesListed(@NonNull Activity currentActivity, @NonNull java.util.List<gov.census.cspro.data.CaseSummary> cases);
 }

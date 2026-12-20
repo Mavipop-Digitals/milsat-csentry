@@ -38,4 +38,20 @@ public class DefaultMapScreenLauncher implements MapScreenLauncher
     public void editFrames(@NonNull Activity currentActivity)
     {
     }
+
+    @Override
+    public boolean hasRecordsMap()
+    {
+        return false;
+    }
+
+    @Override
+    public void viewRecordsOnMap(@NonNull Activity currentActivity, @NonNull java.util.List<gov.census.cspro.data.CaseSummary> cases, @Nullable gov.census.cspro.data.CaseSummary focus)
+    {
+    }
+
+    @Override
+    public void casesListed(@NonNull Activity currentActivity, @NonNull java.util.List<gov.census.cspro.data.CaseSummary> cases)
+    {
+    }
 }

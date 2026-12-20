@@ -1,0 +1,137 @@
+# milsat.json and how a form picks up the Milsat map
+
+A short technical reference for people who build or deploy forms for CSEntry Milsat.
+
+## The short version: from a form to the phone
+
+You make a form on a computer, bundle it with one small settings file, and put it on the phone. The phone then runs the form, and the Milsat map takes care of the map part.
+
+```
+1. Design the form        CSPro on Windows          you get the .ent (the form's source)
+        |
+2. Compile it             CSEntry on Windows        you get the .pen (the form the phone can run)
+        |
+3. Add two small files    by hand                   the .pff (how to start it) and milsat.json (what to draw)
+        |
+4. Put the folder on the phone                      folder copy, file link, or your web server (see below)
+        |
+5. Open it on the phone   CSEntry Milsat            the app list shows it, tap it, then tap +
+        |
+6. The Milsat map opens   automatically             the user picks a frame, draws, saves,
+                                                    and the form starts with the shape already filled in
+```
+
+Three files travel together, always in one folder:
+
+- **`.pen`** is the form. Without it there is nothing to run.
+- **`.pff`** says "start this form and keep the data here". It is how CSEntry finds the form.
+- **`milsat.json`** says "when someone adds a record, let them draw a point, a line or a polygon". CSEntry itself ignores this file; only the Milsat map reads it, and only because it sits next to the `.pen`.
+
+If you use a web server (CSWeb) to hand out forms, the phone downloads the same folder from the server instead of you copying it. The one thing to get right is that `milsat.json` is part of what the server hands out, next to the `.pen` and `.pff`. If it is missing, the form still opens but the map falls back to drawing a single point. Loading through CSWeb has not been tested yet with this file; the copy and file-link routes below have.
+
+## The package
+
+A Milsat form is a folder with three files that sit side by side:
+
+```
+MilsatPolygon/
+  MILSAT_POLYGON.pen     compiled form: dictionary, screens, logic
+  MILSAT_POLYGON.pff     run settings: which application, where the data goes
+  milsat.json            what the Milsat map step asks of the user
+```
+
+| File | Made by | What it does |
+| --- | --- | --- |
+| `.pen` | Windows CSEntry, `CSEntry.exe form.ent /pen` | The form itself. Android only loads compiled `.pen` files. |
+| `.pff` | You | Points CSEntry at the `.pen` (`Application=.\X.ent`) and the data file (`InputData=.\X.csdb`). Leave out `Lock=CaseListing`, or the New Case button is hidden. |
+| `milsat.json` | You | Tells the Milsat map step what to draw. Read from the same folder as the `.pen`. |
+
+CSEntry finds the package by its `.pff`. `milsat.json` is not named in the `.pff`; the app looks for it next to the application.
+
+## milsat.json
+
+```json
+{
+  "geometry": "polygon",
+  "enforceGeofencing": true
+}
+```
+
+| Key | Values | Default | Controls |
+| --- | --- | --- | --- |
+| `geometry` | `"point"`, `"line"`, `"polygon"` | `"point"` | What the user draws on the map. |
+| `enforceGeofencing` | `true`, `false` | `true` | `true`: a shape is only accepted inside a frame, and only after the device location is known. `false`: those checks are skipped. Use `false` for testing only. |
+
+A missing file, bad JSON, a wrong value or an unknown key all fall back to the defaults. Nothing else is read from this file.
+
+What is **not** in `milsat.json`: the frames. Frame IDs are typed by the user from the case list menu (Frames), kept per form on the device, and can be several, separated by commas.
+
+## How the map step meets the form
+
+1. The user taps **+** in the case list.
+2. The Milsat map step runs before the form starts. It loads the form's frames, waits for the device location, then lets the user draw what `geometry` says.
+3. On Save, it writes the result into CSEntry's user settings under the `milsat.` prefix.
+4. The form starts. The `.pen` logic reads those settings with `loadsetting("milsat.…")` and copies them into fields.
+
+Settings the map step sets:
+
+| Setting | Holds | Set for |
+| --- | --- | --- |
+| `milsat.recordId` | Next record number for this form (1, 2, 3 …) | Every shape |
+| `milsat.frameId` | The frame the shape fell in | Every shape |
+| `milsat.geometry` | The shape as GeoJSON | Every shape |
+| `milsat.distance` | Metres from the user to the shape | Every shape |
+| `milsat.lat`, `milsat.lon` | Position | Points |
+| `milsat.area` | Square metres | Polygons |
+| `milsat.length` | Metres | Lines |
+| `milsat.frame.<name>` | Frame details such as `state`, `lga`, `ward`, `zone` and their codes | When the frame has them |
+
+All values are strings. Use `tonumber()` for numbers.
+
+### Logic in the form
+
+```
+PROC RECORD_ID
+preproc
+    RECORD_ID = tonumber(loadsetting("milsat.recordId"));
+    noinput;
+
+PROC PLACE_NAME
+preproc
+    if AREA_M2 = notappl then
+        FRAME_ID = loadsetting("milsat.frameId");
+        AREA_M2 = tonumber(loadsetting("milsat.area"));
+        SHAPE_JSON = loadsetting("milsat.geometry");
+    endif;
+```
+
+- Assign fields in a field's own `preproc`, not in the form file's `preproc`; the compiler rejects the latter.
+- Guard the assignment (`if AREA_M2 = notappl`) so reopening a saved case does not overwrite it with the latest shape.
+- Avoid field names that CSPro uses itself, such as `GEOMETRY`, `AREA`, `NAME`.
+
+## Why the case ID is the record number
+
+The map keeps each captured shape on the device, per form, under its record number. The case list finds a case's shape by matching the case ID to that number. That is what powers **View on map** (all records, or one record from its more-vert menu) and what keeps earlier shapes on the map when you add the next one.
+
+So: **use `milsat.recordId` as the case ID** (the ID item in the dictionary), as in the logic above. A form with a different ID scheme still works for adding, but its cases will not show on the map unless the case list itself carries a location. Shapes whose case was deleted or never saved are dropped the next time the case list opens.
+
+## Delivering a package
+
+Either of these:
+
+- **Copy the folder** into the app's `files/csentry/` folder on the device. CSEntry scans its subfolders for `.pff` files. On an emulator: `adb push MilsatPolygon <app files>/csentry/` then `chmod -R 777` on the folder.
+- **Open the `.pff` with a file intent.** The app accepts `VIEW` on `file://` URIs ending in `.pff`. From adb:
+
+  ```
+  adb shell "am start -a android.intent.action.VIEW \
+    -d file://localhost/<path to>/MILSAT_POLYGON.pff \
+    -t text/plain gov.census.cspro.csentry.milsat"
+  ```
+
+  Use a real MIME type and a host in the URI (`file://localhost/…`); `*/*` and `file:///…` do not resolve.
+
+CSEntry cannot import a zip. Unzip first.
+
+## Building the `.pen`
+
+The `ci/build-pen` branch builds sample packages on a Windows runner (CSEntry unpacks from the CSPro installer, then `CSEntry.exe form.ent /pen`). It produces `MilsatListing.zip`, `MilsatPolygon.zip` and `MilsatLine.zip` as the `test-pen-files` artifact. The source of the polygon and line forms is in `forms/` on that branch.

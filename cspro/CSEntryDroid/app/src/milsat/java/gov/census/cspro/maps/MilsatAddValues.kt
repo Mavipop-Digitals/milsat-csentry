@@ -15,12 +15,14 @@ object MilsatAddValues {
     /** The frame the point fell in; the work area carries its frame ID, and [fallback] covers a build that does not. */
     fun frameIdOf(data: DataFromMap, fallback: String): String = (data.frameProperties["frameId"] as? String)?.takeIf { it.isNotEmpty() } ?: fallback
 
-    fun from(frameId: String, data: DataFromMap): Map<String, String> {
+    fun from(frameId: String, data: DataFromMap, recordId: Int? = null): Map<String, String> {
         val values = linkedMapOf(
             "${PREFIX}frameId" to frameId,
             "${PREFIX}geometry" to data.featureGeometry,
             "${PREFIX}distance" to data.userDistance.toString(),
         )
+        recordId?.let { values["${PREFIX}recordId"] = it.toString() }
+        lengthOf(data.featureGeometry)?.let { values["${PREFIX}length"] = it.toString() }
         pointOf(data.featureGeometry)?.let { (lon, lat) ->
             values["${PREFIX}lon"] = lon.toString()
             values["${PREFIX}lat"] = lat.toString()
@@ -31,6 +33,29 @@ object MilsatAddValues {
         }
         return values
     }
+
+    /** Metres along a GeoJSON LineString, or null for any other shape. */
+    fun lengthOf(geoJson: String): Double? {
+        val json = runCatching { JSONObject(geoJson) }.getOrNull() ?: return null
+        if (json.optString("type") != "LineString") return null
+        val coordinates = json.optJSONArray("coordinates") ?: return null
+        var total = 0.0
+        for (i in 1 until coordinates.length()) {
+            val from = coordinates.optJSONArray(i - 1) ?: return null
+            val to = coordinates.optJSONArray(i) ?: return null
+            total += metresBetween(from.getDouble(1), from.getDouble(0), to.getDouble(1), to.getDouble(0))
+        }
+        return total
+    }
+
+    private fun metresBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val a = Math.sin(dLat / 2).let { it * it } + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLon / 2).let { it * it }
+        return 2 * EARTH_RADIUS_METRES * Math.asin(Math.sqrt(a))
+    }
+
+    private const val EARTH_RADIUS_METRES = 6371008.8
 
     /** [longitude, latitude] of a GeoJSON Point, or null for any other shape. */
     fun pointOf(geoJson: String): Pair<Double, Double>? {

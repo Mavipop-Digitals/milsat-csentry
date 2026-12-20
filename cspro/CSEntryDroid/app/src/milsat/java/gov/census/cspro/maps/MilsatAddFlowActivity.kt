@@ -16,6 +16,7 @@ import africa.milsat.loci.android.LociMapView
 import africa.milsat.loci.android.frames.Loci
 import africa.milsat.loci.core.model.DataFromMap
 import africa.milsat.loci.core.model.LocationError
+import africa.milsat.loci.core.model.MapFeature
 import africa.milsat.loci.core.model.MapOptions
 import africa.milsat.loci.core.workarea.MapWorkArea
 import gov.census.cspro.csentry.BuildConfig
@@ -86,6 +87,9 @@ class MilsatAddFlowActivity : AppCompatActivity() {
         view.options = MapOptions(mapId = "add-case", geometry = config.geometry, enforceGeofencing = config.enforceGeofencing)
         // A frame from the service is not visible by default, and the map refuses points until a work area is shown.
         view.workAreas = areas.map { MapWorkArea(it.id, it.type, it.polygons, it.properties, initiallyVisible = true) }
+        // The shapes already captured stay on the map, so a new one is numbered after them.
+        view.fitCameraOnFeatures = false
+        view.features = MilsatRecords.load(this, applicationDirectory()).map { MapFeature(it.id, it.geometry) }
         view.onSave = ::returnValues
         view.onLocationFound = { _, _ -> locationDialog?.dismiss() }
         view.onError = { error, _ -> if (error is LocationError) showLocationFailed(error.message) }
@@ -143,7 +147,9 @@ class MilsatAddFlowActivity : AppCompatActivity() {
     }
 
     private fun returnValues(data: DataFromMap) {
-        val values = JSONObject(MilsatAddValues.from(MilsatAddValues.frameIdOf(data, frameIds.singleOrNull().orEmpty()), data))
+        val frameId = MilsatAddValues.frameIdOf(data, frameIds.singleOrNull().orEmpty())
+        val record = MilsatRecords.add(this, applicationDirectory(), frameId, data.featureGeometry)
+        val values = JSONObject(MilsatAddValues.from(frameId, data, record.id))
         setResult(Activity.RESULT_OK, Intent().putExtra(AddFlowFunction.EXTRA_VALUES, values.toString()))
         finish()
     }

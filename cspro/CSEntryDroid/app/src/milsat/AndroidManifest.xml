@@ -17,6 +17,11 @@
       android:configChanges="orientation|screenSize|keyboardHidden" />
 
     <activity
+      android:name="gov.census.cspro.maps.MilsatRecordsActivity"
+      android:exported="false"
+      android:configChanges="orientation|screenSize|keyboardHidden" />
+
+    <activity
       android:name="gov.census.cspro.maps.MilsatAddFlowActivity"
       android:exported="false"
       android:configChanges="orientation|screenSize|keyboardHidden" />

@@ -4,7 +4,10 @@ import android.app.Activity;
 import android.content.Intent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import gov.census.cspro.data.CaseSummary;
 import gov.census.cspro.engine.EngineInterface;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MapScreenLauncherProvider
 {
@@ -38,6 +41,36 @@ public class MapScreenLauncherProvider
         public void editFrames(@NonNull Activity currentActivity)
         {
             MilsatFramesDialog.INSTANCE.show(currentActivity, EngineInterface.getInstance().getApplicationDirectory(), null, true, () -> kotlin.Unit.INSTANCE, ids -> kotlin.Unit.INSTANCE);
+        }
+
+        @Override
+        public boolean hasRecordsMap()
+        {
+            return true;
+        }
+
+        @Override
+        public void viewRecordsOnMap(@NonNull Activity currentActivity, @NonNull List<CaseSummary> cases, @Nullable CaseSummary focus)
+        {
+            Intent intent = new Intent(currentActivity, MilsatRecordsActivity.class);
+            intent.putExtra(MilsatRecordsActivity.EXTRA_CASES, MilsatRecords.INSTANCE.casesToJson(caseRefs(cases)));
+            if (focus != null) intent.putExtra(MilsatRecordsActivity.EXTRA_FOCUS, focus.getKey());
+            currentActivity.startActivity(intent);
+        }
+
+        @Override
+        public void casesListed(@NonNull Activity currentActivity, @NonNull List<CaseSummary> cases)
+        {
+            List<String> keys = new ArrayList<>();
+            for (CaseSummary item : cases) keys.add(item.getKey());
+            MilsatRecords.INSTANCE.keepOnly(currentActivity, EngineInterface.getInstance().getApplicationDirectory(), keys);
+        }
+
+        private List<MilsatRecords.CaseRef> caseRefs(List<CaseSummary> cases)
+        {
+            List<MilsatRecords.CaseRef> refs = new ArrayList<>();
+            for (CaseSummary item : cases) refs.add(new MilsatRecords.CaseRef(item.getKey(), item.getCaseLabel(), item.getLatitude(), item.getLongitude()));
+            return refs;
         }
     };
 

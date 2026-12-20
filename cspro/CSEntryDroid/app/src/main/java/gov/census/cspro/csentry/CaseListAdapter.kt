@@ -18,6 +18,7 @@ class CaseListAdapter : RecyclerView.Adapter<CaseListAdapter.ViewHolder>() {
     private var m_showLabels: Boolean = true
     private var m_onItemClickListener: OnItemClickListener? = null
     private var m_onItemLongClickListener: OnItemClickListener? = null
+    private var m_onMoreClickListener: OnItemClickListener? = null
 
     interface OnItemClickListener {
         fun OnClick(caseSummary: CaseSummary, view: View?)
@@ -43,6 +44,12 @@ class CaseListAdapter : RecyclerView.Adapter<CaseListAdapter.ViewHolder>() {
         m_onItemLongClickListener = listener
     }
 
+    /** Shows a more-options button on every case; null hides it. */
+    fun setItemOnMoreClickListener(listener: OnItemClickListener?) {
+        m_onMoreClickListener = listener
+        notifyDataSetChanged()
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val v: View = LayoutInflater.from(parent.context)
             .inflate(R.layout.cases_list_item_layout, parent, false)
@@ -53,6 +60,7 @@ class CaseListAdapter : RecyclerView.Adapter<CaseListAdapter.ViewHolder>() {
         val caseSummary: CaseSummary = m_items[position]
         holder.m_titleTextView.text = caseSummary.GetTrimmedKeyForDisplay(m_showLabels)
         holder.m_titleTextView.setTextColor(TITLE_COLOR)
+        holder.m_moreButton.visibility = if (m_onMoreClickListener == null) View.GONE else View.VISIBLE
         holder.m_indicatorView.setBackgroundColor(if (caseSummary.isPartial) INCOMPLETE_STATUS_COLOR else NO_COLOR)
         if (caseSummary.caseNote.isEmpty()) {
             holder.m_notesTextView.visibility = View.GONE
@@ -70,6 +78,7 @@ class CaseListAdapter : RecyclerView.Adapter<CaseListAdapter.ViewHolder>() {
         var m_titleTextView: TextView
         var m_notesTextView: TextView
         var m_indicatorView: View
+        var m_moreButton: View
 
         init {
             v.setOnClickListener { view -> onItemClick(adapterPosition, view) }
@@ -80,6 +89,11 @@ class CaseListAdapter : RecyclerView.Adapter<CaseListAdapter.ViewHolder>() {
             m_titleTextView = v.findViewById(R.id.textview_cases_caseid)
             m_notesTextView = v.findViewById(R.id.textview_cases_note)
             m_indicatorView = v.findViewById(R.id.view_cases_status)
+            m_moreButton = v.findViewById(R.id.button_cases_more)
+            m_moreButton.setOnClickListener { view ->
+                val position = adapterPosition
+                if (position >= 0 && position < m_items.size) m_onMoreClickListener?.OnClick(m_items[position], view)
+            }
         }
     }
 
