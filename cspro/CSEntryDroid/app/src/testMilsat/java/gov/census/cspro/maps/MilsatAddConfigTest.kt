@@ -20,4 +20,9 @@ class MilsatAddConfigTest {
             assertTrue(config.enforceGeofencing)
         }
     }
+
+    @Test fun caseIdLinkIsOffUnlessAskedFor() {
+        assertFalse(MilsatAddConfig.parse("""{"geometry":"polygon"}""").caseIdIsRecordNumber)
+        assertTrue(MilsatAddConfig.parse("""{"caseIdIsRecordNumber":true}""").caseIdIsRecordNumber)
+    }
 }

@@ -44,7 +44,6 @@ class CaseListAdapter : RecyclerView.Adapter<CaseListAdapter.ViewHolder>() {
         m_onItemLongClickListener = listener
     }
 
-    /** Shows a more-options button on every case; null hides it. */
     fun setItemOnMoreClickListener(listener: OnItemClickListener?) {
         m_onMoreClickListener = listener
         notifyDataSetChanged()

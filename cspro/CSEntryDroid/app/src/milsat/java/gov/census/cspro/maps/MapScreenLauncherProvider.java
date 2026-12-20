@@ -53,7 +53,7 @@ public class MapScreenLauncherProvider
         public void viewRecordsOnMap(@NonNull Activity currentActivity, @NonNull List<CaseSummary> cases, @Nullable CaseSummary focus)
         {
             Intent intent = new Intent(currentActivity, MilsatRecordsActivity.class);
-            intent.putExtra(MilsatRecordsActivity.EXTRA_CASES, MilsatRecords.INSTANCE.casesToJson(caseRefs(cases)));
+            MilsatRecordsActivity.setCases(caseRefs(cases));
             if (focus != null) intent.putExtra(MilsatRecordsActivity.EXTRA_FOCUS, focus.getKey());
             currentActivity.startActivity(intent);
         }
@@ -61,9 +61,10 @@ public class MapScreenLauncherProvider
         @Override
         public void casesListed(@NonNull Activity currentActivity, @NonNull List<CaseSummary> cases)
         {
+            if (!MilsatAddConfig.Companion.load(EngineInterface.getInstance().getApplicationDirectory()).getCaseIdIsRecordNumber()) return;
             List<String> keys = new ArrayList<>();
             for (CaseSummary item : cases) keys.add(item.getKey());
-            MilsatRecords.INSTANCE.keepOnly(currentActivity, EngineInterface.getInstance().getApplicationDirectory(), keys);
+            MilsatRecords.INSTANCE.syncWithCases(currentActivity, EngineInterface.getInstance().getApplicationDirectory(), keys);
         }
 
         private List<MilsatRecords.CaseRef> caseRefs(List<CaseSummary> cases)

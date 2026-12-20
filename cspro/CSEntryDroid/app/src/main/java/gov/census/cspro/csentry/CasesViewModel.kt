@@ -36,7 +36,6 @@ class CasesViewModel constructor(application: Application) : AndroidViewModel(ap
             return m_filteredSortedCases
         }
 
-    /** Every case, before the sort, search and incomplete filters. */
     val allCases: List<CaseSummary>
         get() = m_cases.value.orEmpty()
 

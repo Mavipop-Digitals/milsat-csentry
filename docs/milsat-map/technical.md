@@ -59,7 +59,8 @@ CSEntry finds the package by its `.pff`. `milsat.json` is not named in the `.pff
 ```json
 {
   "geometry": "polygon",
-  "enforceGeofencing": true
+  "enforceGeofencing": true,
+  "caseIdIsRecordNumber": true
 }
 ```
 
@@ -67,6 +68,7 @@ CSEntry finds the package by its `.pff`. `milsat.json` is not named in the `.pff
 | --- | --- | --- | --- |
 | `geometry` | `"point"`, `"line"`, `"polygon"` | `"point"` | What the user draws on the map. |
 | `enforceGeofencing` | `true`, `false` | `true` | `true`: a shape is only accepted inside a frame, and only after the device location is known. `false`: those checks are skipped. Use `false` for testing only. |
+| `caseIdIsRecordNumber` | `true`, `false` | `false` | `true`: the form uses `milsat.recordId` as its case ID, so the case list can show each case's shape on the map and the add map shows the earlier shapes. Leave it `false` for forms with their own ID scheme. |
 
 A missing file, bad JSON, a wrong value or an unknown key all fall back to the defaults. Nothing else is read from this file.
 
@@ -99,7 +101,9 @@ All values are strings. Use `tonumber()` for numbers.
 ```
 PROC RECORD_ID
 preproc
-    RECORD_ID = tonumber(loadsetting("milsat.recordId"));
+    if RECORD_ID = notappl then
+        RECORD_ID = tonumber(loadsetting("milsat.recordId"));
+    endif;
     noinput;
 
 PROC PLACE_NAME
@@ -112,14 +116,19 @@ preproc
 ```
 
 - Assign fields in a field's own `preproc`, not in the form file's `preproc`; the compiler rejects the latter.
-- Guard the assignment (`if AREA_M2 = notappl`) so reopening a saved case does not overwrite it with the latest shape.
+- Guard both assignments (`if RECORD_ID = notappl`, `if AREA_M2 = notappl`) so reopening a saved case does not overwrite it with the latest shape.
 - Avoid field names that CSPro uses itself, such as `GEOMETRY`, `AREA`, `NAME`.
 
 ## Why the case ID is the record number
 
 The map keeps each captured shape on the device, per form, under its record number. The case list finds a case's shape by matching the case ID to that number. That is what powers **View on map** (all records, or one record from its more-vert menu) and what keeps earlier shapes on the map when you add the next one.
 
-So: **use `milsat.recordId` as the case ID** (the ID item in the dictionary), as in the logic above. A form with a different ID scheme still works for adding, but its cases will not show on the map unless the case list itself carries a location. Shapes whose case was deleted or never saved are dropped the next time the case list opens.
+This only happens for forms that set `"caseIdIsRecordNumber": true` in `milsat.json` and use `milsat.recordId` as the case ID, as in the logic above. For any other form nothing is stored and nothing is matched by ID; the case list can still show a case that carries its own location.
+
+Housekeeping, for forms that opt in:
+
+- Record numbers only go up. A number is never handed out twice, even after a case is deleted, and new numbers start above the highest case ID already in the form.
+- Shapes whose case was deleted or never saved are dropped the next time the case list loads.
 
 ## Delivering a package
 

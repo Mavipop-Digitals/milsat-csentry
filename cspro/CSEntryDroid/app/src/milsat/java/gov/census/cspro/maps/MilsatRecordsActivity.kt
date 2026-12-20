@@ -9,21 +9,21 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
+import androidx.core.widget.NestedScrollView
 import androidx.core.view.WindowInsetsCompat
 import africa.milsat.loci.core.ui.LociMapControls
 import africa.milsat.loci.android.LociMapView
 import africa.milsat.loci.core.model.MapFeature
 import africa.milsat.loci.core.model.MapOptions
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import gov.census.cspro.csentry.R
 import gov.census.cspro.engine.EngineInterface
 
-/** Shows the captured shapes of a form's cases: all of them, or one the user asked for, with a list to jump between them. */
 class MilsatRecordsActivity : AppCompatActivity() {
     private var mapView: LociMapView? = null
     private val rows = mutableListOf<TextView>()
@@ -39,8 +39,8 @@ class MilsatRecordsActivity : AppCompatActivity() {
         }
         supportActionBar?.hide()
 
-        val cases = MilsatRecords.casesFromJson(intent.getStringExtra(EXTRA_CASES))
-        shown = MilsatRecords.resolve(MilsatRecords.load(this, engine.applicationDirectory), cases)
+        val linked = MilsatAddConfig.load(engine.applicationDirectory).caseIdIsRecordNumber
+        shown = MilsatRecords.resolve(MilsatRecords.load(this, engine.applicationDirectory), cases, linked)
         val focusKey = intent.getStringExtra(EXTRA_FOCUS)
         val focusIndex = shown.indexOfFirst { focusKey != null && MilsatRecords.normalizeKey(it.key) == MilsatRecords.normalizeKey(focusKey) }
 
@@ -57,7 +57,7 @@ class MilsatRecordsActivity : AppCompatActivity() {
         view.controller.whenReady {
             if (focusIndex >= 0) handler.postDelayed({ select(focusIndex, zoom = true) }, ZOOM_DELAY_MS)
         }
-        setContentView(buildLayout(view, if (shown.isEmpty()) "No records with a location yet" else "${shown.size} on the map"))
+        setContentView(buildLayout(view, if (shown.isEmpty()) getString(R.string.records_map_empty) else getString(R.string.records_map_count, shown.size)))
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = finish()
@@ -91,21 +91,21 @@ class MilsatRecordsActivity : AppCompatActivity() {
             }
             elevation = dp(8).toFloat()
             addView(header, LinearLayout.LayoutParams(MATCH, dp(HEADER_DP)))
-            addView(ScrollView(context).apply { addView(list) }, LinearLayout.LayoutParams(MATCH, MATCH))
+            addView(NestedScrollView(context).apply { addView(list) }, LinearLayout.LayoutParams(MATCH, MATCH))
         }
         val root = CoordinatorLayout(this)
         root.addView(map, CoordinatorLayout.LayoutParams(MATCH, MATCH))
-        root.addView(sheet, CoordinatorLayout.LayoutParams(MATCH, dp(SHEET_DP)).apply {
-            behavior = BottomSheetBehavior<View>().apply {
-                peekHeight = dp(HEADER_DP)
-                isHideable = false
-                state = BottomSheetBehavior.STATE_COLLAPSED
-            }
-        })
+        val behavior = BottomSheetBehavior<View>().apply {
+            peekHeight = dp(HEADER_DP)
+            isHideable = false
+            state = BottomSheetBehavior.STATE_COLLAPSED
+        }
+        root.addView(sheet, CoordinatorLayout.LayoutParams(MATCH, dp(SHEET_DP)).apply { this.behavior = behavior })
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             map.setPadding(0, bars.top, 0, 0)
             sheet.setPadding(0, 0, 0, bars.bottom)
+            behavior.peekHeight = dp(HEADER_DP) + bars.bottom
             insets
         }
         return root
@@ -132,8 +132,11 @@ class MilsatRecordsActivity : AppCompatActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     companion object {
-        const val EXTRA_CASES = "cases"
         const val EXTRA_FOCUS = "focus"
+
+        /** Handed over in memory because a long case list does not fit in an Intent. */
+        @JvmStatic
+        var cases: List<MilsatRecords.CaseRef> = emptyList()
         private const val ZOOM_DELAY_MS = 600L
         private const val HEADER_DP = 56
         private const val SHEET_DP = 320

@@ -34,18 +34,18 @@ object MilsatAddValues {
         return values
     }
 
-    /** Metres along a GeoJSON LineString, or null for any other shape. */
     fun lengthOf(geoJson: String): Double? {
         val json = runCatching { JSONObject(geoJson) }.getOrNull() ?: return null
         if (json.optString("type") != "LineString") return null
         val coordinates = json.optJSONArray("coordinates") ?: return null
         var total = 0.0
         for (i in 1 until coordinates.length()) {
-            val from = coordinates.optJSONArray(i - 1) ?: return null
-            val to = coordinates.optJSONArray(i) ?: return null
-            total += metresBetween(from.getDouble(1), from.getDouble(0), to.getDouble(1), to.getDouble(0))
+            val from = coordinates.optJSONArray(i - 1)
+            val to = coordinates.optJSONArray(i)
+            if (from == null || to == null || from.length() < 2 || to.length() < 2) return null
+            total += metresBetween(from.optDouble(1), from.optDouble(0), to.optDouble(1), to.optDouble(0))
         }
-        return total
+        return total.takeIf { it.isFinite() }
     }
 
     private fun metresBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {

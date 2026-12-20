@@ -89,7 +89,7 @@ class MilsatAddFlowActivity : AppCompatActivity() {
         view.workAreas = areas.map { MapWorkArea(it.id, it.type, it.polygons, it.properties, initiallyVisible = true) }
         // The shapes already captured stay on the map, so a new one is numbered after them.
         view.fitCameraOnFeatures = false
-        view.features = MilsatRecords.load(this, applicationDirectory()).map { MapFeature(it.id, it.geometry) }
+        if (config.caseIdIsRecordNumber) view.features = MilsatRecords.load(this, applicationDirectory()).map { MapFeature(it.id, it.geometry) }
         view.onSave = ::returnValues
         view.onLocationFound = { _, _ -> locationDialog?.dismiss() }
         view.onError = { error, _ -> if (error is LocationError) showLocationFailed(error.message) }
@@ -148,8 +148,8 @@ class MilsatAddFlowActivity : AppCompatActivity() {
 
     private fun returnValues(data: DataFromMap) {
         val frameId = MilsatAddValues.frameIdOf(data, frameIds.singleOrNull().orEmpty())
-        val record = MilsatRecords.add(this, applicationDirectory(), frameId, data.featureGeometry)
-        val values = JSONObject(MilsatAddValues.from(frameId, data, record.id))
+        val record = if (MilsatAddConfig.load(applicationDirectory()).caseIdIsRecordNumber) MilsatRecords.add(this, applicationDirectory(), frameId, data.featureGeometry) else null
+        val values = JSONObject(MilsatAddValues.from(frameId, data, record?.id))
         setResult(Activity.RESULT_OK, Intent().putExtra(AddFlowFunction.EXTRA_VALUES, values.toString()))
         finish()
     }

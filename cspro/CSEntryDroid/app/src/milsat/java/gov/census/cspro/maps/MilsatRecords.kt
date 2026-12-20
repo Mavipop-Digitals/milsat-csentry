@@ -5,25 +5,30 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The shapes the map step has captured for a form, kept per application folder. A case is tied to its shape by
- * its key: the form takes its case ID from the record number the map step hands over.
+ * The shapes the map step has captured for a form, kept per application folder. When the form's milsat.json says
+ * caseIdIsRecordNumber, a case is tied to its shape by its key.
  */
 object MilsatRecords {
     data class Record(val id: Int, val frameId: String, val geometry: String)
 
-    /** A case as the case list knows it; the location is only set for forms that keep one in the case list. */
     data class CaseRef(val key: String, val label: String, val latitude: Double?, val longitude: Double?)
 
-    /** What the records map draws for one case. */
     data class Shown(val key: String, val label: String, val geoJson: String)
 
-    fun nextId(records: List<Record>): Int = (records.maxOfOrNull { it.id } ?: 0) + 1
+    /** Never goes back down, so a number is not handed out twice after shapes are dropped or cases are deleted. */
+    fun nextId(records: List<Record>, issued: Int): Int = maxOf(issued, records.maxOfOrNull { it.id } ?: 0) + 1
 
     /** Case keys are padded ("0007"); a record is numbered "7". */
-    fun normalizeKey(key: String): String = key.trim().trimStart('0').ifEmpty { "0" }
+    fun normalizeKey(key: String): String {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) return ""
+        return trimmed.trimStart('0').ifEmpty { "0" }
+    }
 
-    fun resolve(records: List<Record>, cases: List<CaseRef>): List<Shown> {
-        val byKey = records.associateBy { it.id.toString() }
+    fun highestNumber(caseKeys: List<String>): Int = caseKeys.mapNotNull { normalizeKey(it).toIntOrNull() }.maxOrNull() ?: 0
+
+    fun resolve(records: List<Record>, cases: List<CaseRef>, linked: Boolean): List<Shown> {
+        val byKey = if (linked) records.associateBy { it.id.toString() } else emptyMap()
         return cases.mapNotNull { case ->
             val geoJson = byKey[normalizeKey(case.key)]?.geometry ?: pointJson(case.latitude, case.longitude)
             geoJson?.let { Shown(case.key, case.label, it) }
@@ -49,54 +54,37 @@ object MilsatRecords {
         val array = text?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return emptyList()
         return (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optInt("id", 0)
             val geometry = item.optString("geometry")
-            if (!item.has("id") || geometry.isEmpty()) null else Record(item.getInt("id"), item.optString("frameId"), geometry)
+            if (id <= 0 || geometry.isEmpty()) null else Record(id, item.optString("frameId"), geometry)
         }
     }
 
-    fun casesToJson(cases: List<CaseRef>): String = JSONArray().also { array ->
-        for (case in cases) {
-            val item = JSONObject().put("key", case.key).put("label", case.label)
-            case.latitude?.takeIf { it.isFinite() }?.let { item.put("lat", it) }
-            case.longitude?.takeIf { it.isFinite() }?.let { item.put("lon", it) }
-            array.put(item)
-        }
-    }.toString()
-
-    fun casesFromJson(text: String?): List<CaseRef> {
-        val array = text?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return emptyList()
-        return (0 until array.length()).mapNotNull { index ->
-            val item = array.optJSONObject(index) ?: return@mapNotNull null
-            CaseRef(
-                item.optString("key"),
-                item.optString("label"),
-                item.takeIf { it.has("lat") }?.optDouble("lat"),
-                item.takeIf { it.has("lon") }?.optDouble("lon"),
-            )
-        }
-    }
-
-    fun load(context: Context, applicationDirectory: String?): List<Record> = parse(prefs(context).getString(key(applicationDirectory), null))
+    fun load(context: Context, applicationDirectory: String?): List<Record> = parse(prefs(context).getString(key("records", applicationDirectory), null))
 
     fun add(context: Context, applicationDirectory: String?, frameId: String, geometry: String): Record {
         val records = load(context, applicationDirectory)
-        val record = Record(nextId(records), frameId, geometry)
-        save(context, applicationDirectory, records + record)
+        val record = Record(nextId(records, issued(context, applicationDirectory)), frameId, geometry)
+        prefs(context).edit()
+            .putString(key("records", applicationDirectory), format(records + record))
+            .putInt(key("issued", applicationDirectory), record.id)
+            .apply()
         return record
     }
 
-    /** Drops the shapes whose case is gone, so a case that was never saved or was deleted leaves no shape on the map. */
-    fun keepOnly(context: Context, applicationDirectory: String?, caseKeys: List<String>) {
+    /** Drops the shapes whose case is gone and keeps new numbers above every case already in the form. */
+    fun syncWithCases(context: Context, applicationDirectory: String?, caseKeys: List<String>) {
         val records = load(context, applicationDirectory)
         val kept = withoutMissing(records, caseKeys)
-        if (kept.size != records.size) save(context, applicationDirectory, kept)
+        val edit = prefs(context).edit()
+        if (kept.size != records.size) edit.putString(key("records", applicationDirectory), format(kept))
+        val floor = maxOf(issued(context, applicationDirectory), highestNumber(caseKeys))
+        edit.putInt(key("issued", applicationDirectory), floor).apply()
     }
 
-    private fun save(context: Context, applicationDirectory: String?, records: List<Record>) {
-        prefs(context).edit().putString(key(applicationDirectory), format(records)).apply()
-    }
+    private fun issued(context: Context, applicationDirectory: String?): Int = prefs(context).getInt(key("issued", applicationDirectory), 0)
 
-    private fun key(applicationDirectory: String?) = "records:" + (applicationDirectory ?: "")
+    private fun key(kind: String, applicationDirectory: String?) = kind + ":" + (applicationDirectory ?: "")
 
     private fun prefs(context: Context) = context.getSharedPreferences("milsat_records", Context.MODE_PRIVATE)
 }

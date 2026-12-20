@@ -8,6 +8,7 @@ import java.io.File
 data class MilsatAddConfig(
     val geometry: DrawGeometry = DrawGeometry.POINT,
     val enforceGeofencing: Boolean = true,
+    val caseIdIsRecordNumber: Boolean = false,
 ) {
     companion object {
         const val FILE_NAME = "milsat.json"
@@ -15,7 +16,7 @@ data class MilsatAddConfig(
         fun parse(text: String?): MilsatAddConfig {
             val json = text?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return MilsatAddConfig()
             val geometry = DrawGeometry.parse(json.optString("geometry")).takeIf { it != DrawGeometry.NONE } ?: DrawGeometry.POINT
-            return MilsatAddConfig(geometry, json.optBoolean("enforceGeofencing", true))
+            return MilsatAddConfig(geometry, json.optBoolean("enforceGeofencing", true), json.optBoolean("caseIdIsRecordNumber", false))
         }
 
         fun load(applicationDirectory: String?): MilsatAddConfig {

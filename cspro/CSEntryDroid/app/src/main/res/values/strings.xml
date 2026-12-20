@@ -25,6 +25,8 @@
   <string name="menu_cases_list_frames">Frames</string>
   <string name="menu_cases_list_view_on_map">View on map</string>
   <string name="cases_list_more_options">More options</string>
+  <string name="records_map_empty">No records with a location yet</string>
+  <string name="records_map_count">%d on the map</string>
   <string name="menu_cases_list_show_partials">Show Incomplete Cases Only</string>
   <string name="menu_cases_list_case_labels">Show Case Labels</string>
   <string name="menu_casetree_list_show_labels">Show Labels</string>

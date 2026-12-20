@@ -26,6 +26,7 @@ import gov.census.cspro.maps.*
 
 class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListener {
     private var m_listAdapter: CaseListAdapter? = null
+    private var m_lastListedCases: List<CaseSummary>? = null
     private var m_applicationName: String? = null
     private lateinit var m_searchMenuItem: MenuItem
     private var m_listener: OnFragmentInteractionListener? = null
@@ -147,7 +148,11 @@ class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListe
             it?.let {cases->
                 m_listAdapter?.setCases(cases)
                 updateTitleInformation(cases.size)
-                activity?.let { host -> m_viewModel?.allCases?.let { all -> MapScreenLauncherProvider.get().casesListed(host, all) } }
+                val all = m_viewModel?.allCases
+                if (all != null && all !== m_lastListedCases) {
+                    m_lastListedCases = all
+                    activity?.let { host -> MapScreenLauncherProvider.get().casesListed(host, all) }
+                }
             }
 
         }
