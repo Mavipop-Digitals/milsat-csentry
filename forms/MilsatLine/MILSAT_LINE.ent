@@ -23,6 +23,9 @@
       "path": "MILSAT_LINE.ent.apc"
     }
   ],
+  "questionText": [
+    "MILSAT_LINE.ent.qsf"
+  ],
   "messages": [
     "MILSAT_LINE.ent.mgf"
   ],

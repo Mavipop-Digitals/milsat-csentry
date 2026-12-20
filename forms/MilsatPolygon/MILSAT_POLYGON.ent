@@ -23,6 +23,9 @@
       "path": "MILSAT_POLYGON.ent.apc"
     }
   ],
+  "questionText": [
+    "MILSAT_POLYGON.ent.qsf"
+  ],
   "messages": [
     "MILSAT_POLYGON.ent.mgf"
   ],
