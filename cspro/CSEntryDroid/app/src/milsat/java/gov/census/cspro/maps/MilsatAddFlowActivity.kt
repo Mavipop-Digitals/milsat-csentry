@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import africa.milsat.loci.android.LociMapView
 import africa.milsat.loci.android.frames.Loci
+import africa.milsat.loci.core.arcgis.HttpArcGisTransport
 import africa.milsat.loci.core.model.DataFromMap
 import africa.milsat.loci.core.model.LocationError
 import africa.milsat.loci.core.model.MapFeature
@@ -61,11 +62,16 @@ class MilsatAddFlowActivity : AppCompatActivity() {
         frameIds = ids
         showLoading("Loading frames…")
 
+        if (BuildConfig.LOCI_API_KEY.isNotBlank() && !Loci.isInitialized) Loci.initialize(applicationContext, BuildConfig.LOCI_API_KEY)
+        val arcgisFrames = MilsatArcGisFrames.load(applicationDirectory(), BuildConfig.ARCGIS_TOKEN, BuildConfig.ARCGIS_HOSTS)
+        if (arcgisFrames != null) {
+            loadFramesFromArcGis(arcgisFrames, ids)
+            return
+        }
         if (BuildConfig.LOCI_API_KEY.isBlank()) {
             askForFrames("This build has no frames service key, so the frames cannot be loaded.")
             return
         }
-        if (!Loci.isInitialized) Loci.initialize(applicationContext, BuildConfig.LOCI_API_KEY)
         Loci.frames.loadFrames(ids) { outcome ->
             if (isFinishing || isDestroyed) return@loadFrames
             val result = outcome.getOrNull()
@@ -75,6 +81,25 @@ class MilsatAddFlowActivity : AppCompatActivity() {
                 else -> askForFrames(outcome.errorOrNull()?.message ?: "The frames could not be loaded.")
             }
         }
+    }
+
+    /** Counts loads, so an answer that arrives after the screen closed or a newer load began is dropped. */
+    @Volatile private var loadGeneration = 0
+
+    private fun loadFramesFromArcGis(frames: MilsatArcGisFrames, ids: List<String>) {
+        val generation = ++loadGeneration
+        Thread({
+            val outcome = try { Result.success(MilsatArcGisFramesLoader.load(frames, ids, HttpArcGisTransport()) { generation != loadGeneration }) } catch (e: Exception) { Result.failure(e) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed || generation != loadGeneration) return@runOnUiThread
+                val result = outcome.getOrNull()
+                when {
+                    result != null && result.workAreas.isNotEmpty() -> showMap(result.workAreas, result.missing)
+                    result != null -> askForFrames("No frame was found for: ${ids.joinToString(", ")}")
+                    else -> askForFrames(outcome.exceptionOrNull()?.message?.takeIf { it.isNotBlank() } ?: "The frames could not be loaded.")
+                }
+            }
+        }, "milsat-arcgis-frames").apply { isDaemon = true }.start()
     }
 
     private fun showMap(areas: List<MapWorkArea>, missing: List<String>) {
@@ -168,6 +193,7 @@ class MilsatAddFlowActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        loadGeneration++
         locationDialog?.dismiss()
         mapView?.release()
         mapView = null

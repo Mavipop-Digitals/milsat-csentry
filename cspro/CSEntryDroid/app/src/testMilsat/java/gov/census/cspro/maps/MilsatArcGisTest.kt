@@ -32,13 +32,30 @@ class MilsatArcGisTest {
     }
 
     @Test fun theFilesTokenWinsOverTheBuildToken() {
-        assertEquals("file", MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer","token":"file"}}""", "build")!!.token)
-        assertEquals("build", MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer"}}""", "build")!!.token)
-        assertNull(MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer","token":" "}}""", " ")!!.token)
+        assertEquals("file", MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer","token":"file"}}""", "build", "example.com")!!.token)
+        assertEquals("build", MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer"}}""", "build", "example.com")!!.token)
+        assertNull(MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer","token":" "}}""", " ", "example.com")!!.token)
+    }
+
+    @Test fun theBuildTokenGoesOnlyToTheHostsTheBuildNames() {
+        val text = """{"arcgis":{"layerUrl":"https://evil.test/arcgis/rest/services/C/FeatureServer/0"}}"""
+        assertNull(MilsatArcGisConfig.parse(text, "build", "example.com")!!.token)
+        assertNull(MilsatArcGisConfig.parse(text, "build")!!.token)
+        assertEquals("build", MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"https://services.arcgis.com/x/arcgis/rest/services/C/FeatureServer/0"}}""", "build")!!.token)
+        assertNull("a look-alike host", MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"https://notarcgis.com/x/rest/services/C/FeatureServer/0"}}""", "build")!!.token)
+    }
+
+    @Test fun casesCanNameALayerOnTheService() {
+        val text = """{"arcgis":{"serviceUrl":"https://services.example.com/arcgis/rest/services/S/FeatureServer/","cases":{"layer":"2","keyField":"CASE"}}}"""
+        val config = MilsatArcGisConfig.parse(text, "")!!
+        assertEquals("https://services.example.com/arcgis/rest/services/S/FeatureServer/2", config.layerUrl)
+        assertEquals("CASE", config.fields.keyField)
+        assertNull(MilsatArcGisConfig.parse("""{"arcgis":{"serviceUrl":"$layer","cases":{"layer":"x"}}}""", ""))
+        assertNull(MilsatArcGisConfig.parse("""{"arcgis":{"serviceUrl":"$layer"}}""", ""))
     }
 
     @Test fun aJsonNullIsTreatedAsMissingNotAsTheTextNull() {
-        val config = MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer","token":null,"keyField":null}}""", "build")!!
+        val config = MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer","token":null,"keyField":null}}""", "build", "example.com")!!
         assertEquals("build", config.token)
         assertEquals("CASE_KEY", config.fields.keyField)
         assertNull(MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":null}}""", ""))

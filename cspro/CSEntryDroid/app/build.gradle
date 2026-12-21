@@ -19,6 +19,14 @@ if (!arcgisToken && localPropertiesFile.exists()) {
     arcgisToken = localProperties.getProperty('arcgis.token') ?: ''
 }
 
+// The hosts the build's token may be sent to, comma separated; a form's milsat.json cannot widen it.
+def arcgisHosts = project.findProperty('arcgis.hosts') ?: 'arcgis.com'
+if (!project.findProperty('arcgis.hosts') && localPropertiesFile.exists()) {
+    def localProperties = new Properties()
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+    arcgisHosts = localProperties.getProperty('arcgis.hosts') ?: 'arcgis.com'
+}
+
 def keystorePropertiesFile = rootProject.file('keystore.properties')
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
@@ -63,6 +71,7 @@ android {
             dimension 'map'
             applicationIdSuffix ".milsat"
             buildConfigField 'String', 'LOCI_API_KEY', "\"${lociApiKey}\""
+            buildConfigField 'String', 'ARCGIS_HOSTS', "\"${arcgisHosts.toString().replace('\\', '').replace('"', '').replaceAll(/[\r\n]/, '')}\""
             buildConfigField 'String', 'ARCGIS_TOKEN', "\"${arcgisToken.toString().replace('\\', '\\\\').replace('"', '\\"').replaceAll(/[\r\n]/, '')}\""
         }
     }

@@ -25,13 +25,16 @@ data class MilsatArcGisConfig(val layerUrl: String, val token: String?, val fiel
     fun credentials(): ArcGisCredentials = ArcGisCredentials(layerUrl, token)
 
     companion object {
-        /** Null when the file has no "arcgis" object with a layer URL. */
-        fun parse(text: String?, buildToken: String): MilsatArcGisConfig? {
-            val json = text?.let { runCatching { JSONObject(it) }.getOrNull() }?.optJSONObject("arcgis") ?: return null
-            // optString turns a JSON null into the text "null" on Android.
-            fun field(name: String) = if (json.isNull(name)) null else json.optString(name).trim().ifEmpty { null }
-            val layerUrl = field("layerUrl") ?: return null
-            val token = field("token") ?: buildToken.trim().ifEmpty { null }
+        /**
+         * Null when the file has no "arcgis" object that names a layer for cases: an "arcgis.cases" object, else "arcgis" itself, with
+         * a full `layerUrl` or a `layer` id on `arcgis.serviceUrl`. The build's token goes only to hosts in [buildHosts].
+         */
+        fun parse(text: String?, buildToken: String, buildHosts: String = MilsatArcGisLayers.DEFAULT_HOSTS): MilsatArcGisConfig? {
+            val arcgis = text?.let { runCatching { JSONObject(it) }.getOrNull() }?.optJSONObject("arcgis") ?: return null
+            val section = arcgis.optJSONObject("cases") ?: arcgis
+            val layerUrl = MilsatArcGisLayers.layerUrl(arcgis, section) ?: return null
+            val token = MilsatArcGisLayers.token(arcgis, section, buildToken, layerUrl, buildHosts)
+            fun field(name: String) = MilsatArcGisLayers.str(section, name)
             val fields = ArcGisFieldMap(
                 keyField = field("keyField") ?: "CASE_KEY",
                 frameIdField = field("frameIdField"),
@@ -42,9 +45,9 @@ data class MilsatArcGisConfig(val layerUrl: String, val token: String?, val fiel
             return MilsatArcGisConfig(layerUrl, token, fields)
         }
 
-        fun load(applicationDirectory: String?, buildToken: String): MilsatArcGisConfig? {
+        fun load(applicationDirectory: String?, buildToken: String, buildHosts: String = MilsatArcGisLayers.DEFAULT_HOSTS): MilsatArcGisConfig? {
             val file = applicationDirectory?.let { File(it, MilsatAddConfig.FILE_NAME) }
-            return parse(file?.takeIf { it.isFile }?.let { runCatching { it.readText() }.getOrNull() }, buildToken)
+            return parse(file?.takeIf { it.isFile }?.let { runCatching { it.readText() }.getOrNull() }, buildToken, buildHosts)
         }
     }
 }
@@ -124,7 +127,7 @@ object MilsatArcGis {
     }
 
     private fun execute(request: Request): String? {
-        val config = MilsatArcGisConfig.load(request.applicationDirectory, BuildConfig.ARCGIS_TOKEN) ?: return null
+        val config = MilsatArcGisConfig.load(request.applicationDirectory, BuildConfig.ARCGIS_TOKEN, BuildConfig.ARCGIS_HOSTS) ?: return null
         return run(request.context, request.applicationDirectory, config, request.caseKeys, request.transport)
     }
 

@@ -158,6 +158,38 @@ A form can also send its shapes to an ArcGIS feature layer. Add an `arcgis` obje
 
 The token is not entered on the phone. It comes from `arcgis.token` in the `arcgis` object of `milsat.json`, or else from the build: put `arcgis.token=<token>` in `local.properties` (or pass `-Parcgis.token=…`) when building the Milsat flavor. A token in `milsat.json` travels in the package to every phone, so prefer a key limited to this layer.
 
+### Layers on one service
+
+Frames, cases and any other layer can sit on one ArcGIS service, each with its own layer or table number. Give the service once and name each layer by number:
+
+```json
+{
+  "arcgis": {
+    "serviceUrl": "https://services.arcgis.com/<org>/arcgis/rest/services/Census/FeatureServer",
+    "frames": { "layer": "0", "idField": "frame_id" },
+    "cases":  { "layer": "2", "keyField": "CASE_KEY", "areaField": "AREA_M2" }
+  }
+}
+```
+
+Each block takes either `layer` (a number on `serviceUrl`) or a full `layerUrl`, so a layer on another service works too. The older form, with `layerUrl` and the field keys directly under `arcgis`, still sends cases. Layers are named by number only; a name is not looked up.
+
+### Loading frames from ArcGIS
+
+By default a form's frames come from LOCI. With an `arcgis.frames` block they come from a polygon layer instead.
+
+| Key | Default | Controls |
+| --- | --- | --- |
+| `layer` or `layerUrl` | none | The frames layer. Without one, frames come from LOCI. |
+| `idField` | `frame_id` | The field that holds each frame's ID. |
+| `token` | the `arcgis` token, else the build's | Optional. `""` means no token, for a layer that is public. |
+
+`frames` works on its own, without a cases layer. The user still types frame IDs; the app asks the layer for those IDs (200 at a time), shows their polygons and refuses points outside them. An ID the layer has no polygon for is reported and skipped. Leading zeros and letter case are ignored when matching. If the ID field is numeric, the app asks again without quotes, for the IDs that are numbers.
+
+### Which token goes where
+
+A token in `milsat.json` is the form's own and goes to the layer it names. The build's token (`arcgis.token` in `local.properties`) is sent only to hosts the build allows: `arcgis.hosts` in `local.properties` or `-Parcgis.hosts=…`, comma separated, default `arcgis.com` (which covers `services.arcgis.com`). A form cannot widen that list, so it cannot send the build's token to a server of its own. For an ArcGIS Enterprise server, add its host to `arcgis.hosts`.
+
 How it works:
 
 - It runs when the case list loads, and only for forms with `"caseIdIsRecordNumber": true`. A shape is sent once its case is saved, so a case that was cancelled is never sent.
