@@ -8,6 +8,10 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        // Only SNAPSHOT builds of the Loci SDK come from here, so a developer can try an SDK build before it is released.
+        mavenLocal {
+            content { includeVersionByRegex('africa\\.milsat\\.loci', '.*', '.*-SNAPSHOT') }
+        }
         google()
         mavenCentral()
     }

@@ -65,6 +65,7 @@ public class MapScreenLauncherProvider
             List<String> keys = new ArrayList<>();
             for (CaseSummary item : cases) keys.add(item.getKey());
             MilsatRecords.INSTANCE.syncWithCases(currentActivity, EngineInterface.getInstance().getApplicationDirectory(), keys);
+            MilsatArcGis.INSTANCE.send(currentActivity, EngineInterface.getInstance().getApplicationDirectory(), keys);
         }
 
         private List<MilsatRecords.CaseRef> caseRefs(List<CaseSummary> cases)

@@ -9,7 +9,7 @@ import org.json.JSONObject
  * caseIdIsRecordNumber, a case is tied to its shape by its key.
  */
 object MilsatRecords {
-    data class Record(val id: Int, val frameId: String, val geometry: String)
+    data class Record(val id: Int, val frameId: String, val geometry: String, val area: Double? = null)
 
     data class CaseRef(val key: String, val label: String, val latitude: Double?, val longitude: Double?)
 
@@ -47,7 +47,7 @@ object MilsatRecords {
     }
 
     fun format(records: List<Record>): String = JSONArray().also { array ->
-        records.forEach { array.put(JSONObject().put("id", it.id).put("frameId", it.frameId).put("geometry", it.geometry)) }
+        records.forEach { array.put(JSONObject().put("id", it.id).put("frameId", it.frameId).put("geometry", it.geometry).also { json -> it.area?.takeIf { area -> area.isFinite() }?.let { area -> json.put("area", area) } }) }
     }.toString()
 
     fun parse(text: String?): List<Record> {
@@ -56,15 +56,15 @@ object MilsatRecords {
             val item = array.optJSONObject(index) ?: return@mapNotNull null
             val id = item.optInt("id", 0)
             val geometry = item.optString("geometry")
-            if (id <= 0 || geometry.isEmpty()) null else Record(id, item.optString("frameId"), geometry)
+            if (id <= 0 || geometry.isEmpty()) null else Record(id, item.optString("frameId"), geometry, item.optDouble("area").takeIf { it.isFinite() })
         }
     }
 
     fun load(context: Context, applicationDirectory: String?): List<Record> = parse(prefs(context).getString(key("records", applicationDirectory), null))
 
-    fun add(context: Context, applicationDirectory: String?, frameId: String, geometry: String): Record {
+    fun add(context: Context, applicationDirectory: String?, frameId: String, geometry: String, area: Double? = null): Record {
         val records = load(context, applicationDirectory)
-        val record = Record(nextId(records, issued(context, applicationDirectory)), frameId, geometry)
+        val record = Record(nextId(records, issued(context, applicationDirectory)), frameId, geometry, area)
         prefs(context).edit()
             .putString(key("records", applicationDirectory), format(records + record))
             .putInt(key("issued", applicationDirectory), record.id)

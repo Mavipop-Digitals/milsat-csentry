@@ -148,7 +148,7 @@ class MilsatAddFlowActivity : AppCompatActivity() {
 
     private fun returnValues(data: DataFromMap) {
         val frameId = MilsatAddValues.frameIdOf(data, frameIds.singleOrNull().orEmpty())
-        val record = if (MilsatAddConfig.load(applicationDirectory()).caseIdIsRecordNumber) MilsatRecords.add(this, applicationDirectory(), frameId, data.featureGeometry) else null
+        val record = if (MilsatAddConfig.load(applicationDirectory()).caseIdIsRecordNumber) MilsatRecords.add(this, applicationDirectory(), frameId, data.featureGeometry, data.area) else null
         val values = JSONObject(MilsatAddValues.from(frameId, data, record?.id))
         setResult(Activity.RESULT_OK, Intent().putExtra(AddFlowFunction.EXTRA_VALUES, values.toString()))
         finish()

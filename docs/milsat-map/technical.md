@@ -130,6 +130,43 @@ Housekeeping, for forms that opt in:
 - Record numbers only go up. A number is never handed out twice, even after a case is deleted, and new numbers start above the highest case ID already in the form.
 - Shapes whose case was deleted or never saved are dropped the next time the case list loads.
 
+## Sending cases to ArcGIS
+
+A form can also send its shapes to an ArcGIS feature layer. Add an `arcgis` object to `milsat.json`:
+
+```json
+{
+  "geometry": "polygon",
+  "caseIdIsRecordNumber": true,
+  "arcgis": {
+    "layerUrl": "https://services.arcgis.com/<org>/arcgis/rest/services/Cases/FeatureServer/0",
+    "keyField": "CASE_KEY",
+    "frameIdField": "FRAME_ID",
+    "areaField": "AREA_M2",
+    "lengthField": "LENGTH_M"
+  }
+}
+```
+
+| Key | Default | Controls |
+| --- | --- | --- |
+| `layerUrl` | none | The layer to send to. Without it nothing is sent. Must be `https://…/FeatureServer/<n>`. |
+| `token` | the build's token | An ArcGIS access token or API key. Optional here: the build can carry one instead (below). |
+| `keyField` | `CASE_KEY` | The text field that holds each case's key. |
+| `frameIdField`, `areaField`, `lengthField` | none | Fields that get the frame ID, the area in square metres and the length in metres. A field that is left out is not sent. |
+| `objectIdField` | `OBJECTID` | The layer's object ID field. |
+
+The token is not entered on the phone. It comes from `arcgis.token` in the `arcgis` object of `milsat.json`, or else from the build: put `arcgis.token=<token>` in `local.properties` (or pass `-Parcgis.token=…`) when building the Milsat flavor. A token in `milsat.json` travels in the package to every phone, so prefer a key limited to this layer.
+
+How it works:
+
+- It runs when the case list loads, and only for forms with `"caseIdIsRecordNumber": true`. A shape is sent once its case is saved, so a case that was cancelled is never sent.
+- Each shape is sent with the frame ID, area and length, under the key `<install id>-<record number>`. The install id is made once per phone and form, so two phones never send the same key. Case answers in the form are not sent, only what the map step captured.
+- Sending again is safe: a key that the layer already holds is updated, never added twice.
+- Without a connection, shapes wait and are tried again the next time the case list loads. A short message shows how many were sent, refused or are waiting.
+- A shape the layer refuses is not tried again. If the layer refuses the token, everything waits until the build or `milsat.json` has a new one.
+- The layer must be reachable over https.
+
 ## Delivering a package
 
 Either of these:

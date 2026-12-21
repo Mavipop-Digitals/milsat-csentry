@@ -12,6 +12,13 @@ if (!lociApiKey && localPropertiesFile.exists()) {
     lociApiKey = localProperties.getProperty('loci.apiKey') ?: ''
 }
 
+def arcgisToken = project.findProperty('arcgis.token') ?: ''
+if (!arcgisToken && localPropertiesFile.exists()) {
+    def localProperties = new Properties()
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+    arcgisToken = localProperties.getProperty('arcgis.token') ?: ''
+}
+
 def keystorePropertiesFile = rootProject.file('keystore.properties')
 def keystoreProperties = new Properties()
 if (keystorePropertiesFile.exists()) {
@@ -56,6 +63,7 @@ android {
             dimension 'map'
             applicationIdSuffix ".milsat"
             buildConfigField 'String', 'LOCI_API_KEY', "\"${lociApiKey}\""
+            buildConfigField 'String', 'ARCGIS_TOKEN', "\"${arcgisToken.toString().replace('\\', '\\\\').replace('"', '\\"').replaceAll(/[\r\n]/, '')}\""
         }
     }
 
@@ -178,7 +186,7 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.documentfile:documentfile:1.1.0'
 
-    milsatImplementation 'africa.milsat.loci:loci-map-android:0.3.4'
+    milsatImplementation 'africa.milsat.loci:loci-map-android:0.3.5-SNAPSHOT'
     testMilsatImplementation 'junit:junit:4.13.2'
     testMilsatImplementation 'org.json:json:20230227'
 }
