@@ -4,16 +4,21 @@ import africa.milsat.loci.core.arcgis.ArcGisCredentials
 import africa.milsat.loci.core.arcgis.ArcGisErrorKind
 import africa.milsat.loci.core.arcgis.ArcGisException
 import africa.milsat.loci.core.arcgis.ArcGisFeatureSource
+import africa.milsat.loci.core.arcgis.ArcGisFilter
+import africa.milsat.loci.core.arcgis.ArcGisQuery
 import africa.milsat.loci.core.arcgis.ArcGisTransport
+import africa.milsat.loci.core.arcgis.ArcGisValue
 import africa.milsat.loci.core.workarea.MapWorkArea
 import org.json.JSONObject
 import java.io.File
 
 /** Where frames are read from, the "arcgis.frames" object of milsat.json. Without it, frames come from LOCI. */
-data class MilsatArcGisFrames(val layerUrl: String, val idField: String, val token: String?) {
+data class MilsatArcGisFrames(val layerUrl: String, val idField: String, val token: String?, val signIn: MilsatArcGisSignIn? = null) {
     override fun toString(): String = "MilsatArcGisFrames($layerUrl, $idField)"
 
     fun credentials(): ArcGisCredentials = ArcGisCredentials(layerUrl, token)
+
+    fun transport(base: ArcGisTransport): ArcGisTransport = signIn?.transport(base, layerUrl) ?: base
 
     companion object {
         const val DEFAULT_ID_FIELD = "frame_id"
@@ -25,7 +30,9 @@ data class MilsatArcGisFrames(val layerUrl: String, val idField: String, val tok
             val frames = arcgis.optJSONObject("frames") ?: return null
             val layerUrl = MilsatArcGisLayers.layerUrl(arcgis, frames) ?: return null
             val idField = MilsatArcGisLayers.str(frames, "idField") ?: DEFAULT_ID_FIELD
-            return MilsatArcGisFrames(layerUrl, idField, MilsatArcGisLayers.token(arcgis, frames, buildToken, layerUrl, buildHosts))
+            val signIn = MilsatArcGisLayers.signIn(arcgis, frames)
+            val token = if (signIn != null) null else MilsatArcGisLayers.token(arcgis, frames, buildToken, layerUrl, buildHosts)
+            return MilsatArcGisFrames(layerUrl, idField, token, signIn)
         }
 
         fun load(applicationDirectory: String?, buildToken: String, buildHosts: String = MilsatArcGisLayers.DEFAULT_HOSTS): MilsatArcGisFrames? {
@@ -54,7 +61,7 @@ object MilsatArcGisFramesLoader {
         require(MilsatArcGisFrames.isFieldName(frames.idField)) { "milsat.json arcgis.frames.idField is not a field name: ${frames.idField}" }
         val wanted = ids.distinct()
         if (wanted.isEmpty()) return MilsatFramesResult(emptyList(), emptyList())
-        val source = ArcGisFeatureSource(frames.credentials(), transport)
+        val source = ArcGisFeatureSource(frames.credentials(), frames.transport(transport))
         var numeric = false
         val areas = ArrayList<MapWorkArea>()
         for (chunk in wanted.chunked(CHUNK)) {
@@ -70,13 +77,16 @@ object MilsatArcGisFramesLoader {
     /** [numeric] is true once an earlier chunk showed the ID field is a number, so this one goes straight to unquoted. */
     private fun ask(source: ArcGisFeatureSource, field: String, chunk: List<String>, numeric: Boolean, foundNumeric: () -> Unit): List<MapWorkArea> {
         val numbers = chunk.filter { it.length <= MAX_DIGITS && it.all { c -> c in '0'..'9' } }
-        if (numeric) return if (numbers.isEmpty()) emptyList() else source.queryWorkAreas("$field IN (${numbers.joinToString(",")})", field)
+        // The column is checked once by the caller's field-name rule, so the per-query column check (one extra request) stays off.
+        fun inList(values: List<ArcGisValue>) = source.queryWorkAreas(ArcGisQuery(ArcGisFilter.isIn(field, values)), field, checkColumns = false)
+        fun asNumbers() = inList(numbers.map { ArcGisValue.Whole(it.toLong()) })
+        if (numeric) return if (numbers.isEmpty()) emptyList() else asNumbers()
         try {
-            return source.queryWorkAreas("$field IN (${chunk.joinToString(",") { "'$it'" }})", field)
+            return inList(chunk.map { ArcGisValue.Text(it) })
         } catch (first: ArcGisException) {
             if (first.kind != ArcGisErrorKind.REJECTED || numbers.isEmpty()) throw first
             try {
-                return source.queryWorkAreas("$field IN (${numbers.joinToString(",")})", field).also { foundNumeric() }
+                return asNumbers().also { foundNumeric() }
             } catch (second: ArcGisException) {
                 if (second.kind != ArcGisErrorKind.REJECTED) throw second
                 first.addSuppressed(second)

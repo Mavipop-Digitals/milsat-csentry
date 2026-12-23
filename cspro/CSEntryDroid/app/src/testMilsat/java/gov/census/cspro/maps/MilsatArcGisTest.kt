@@ -1,5 +1,9 @@
 package gov.census.cspro.maps
 
+import africa.milsat.loci.core.arcgis.ArcGisSeverity
+import africa.milsat.loci.core.arcgis.ArcGisProblemKind
+import africa.milsat.loci.core.arcgis.ArcGisProblem
+import africa.milsat.loci.core.arcgis.ArcGisCheckReport
 import africa.milsat.loci.core.arcgis.ArcGisEditor
 import africa.milsat.loci.core.arcgis.ArcGisPushStatus
 import africa.milsat.loci.core.arcgis.ArcGisRequest
@@ -71,11 +75,10 @@ class MilsatArcGisTest {
         try { config.credentials(); throw AssertionError("expected a refusal") } catch (_: IllegalArgumentException) { }
     }
 
-    @Test fun onlySavedCasesWithoutAnAnswerArePending() {
+    @Test fun onlyRecordsWithACaseCount() {
         val records = (1..4).map { MilsatRecords.Record(it, "F", polygon) }
-        val pending = MilsatArcGis.pending(records, listOf("0001", "0002", "0004"), mapOf(2 to MilsatArcGis.SENT))
-        assertEquals(listOf(1, 4), pending.map { it.id })
-        assertTrue(MilsatArcGis.pending(records, emptyList(), emptyMap()).isEmpty())
+        assertEquals(listOf(1, 2, 4), MilsatArcGis.saved(records, listOf("0001", "0002", "0004")).map { it.id })
+        assertTrue(MilsatArcGis.saved(records, emptyList()).isEmpty())
     }
 
     @Test fun anEditCarriesAKeyThatIsUniquePerPhone() {
@@ -95,10 +98,11 @@ class MilsatArcGisTest {
     }
 
     @Test fun answersSurviveARoundTrip() {
-        val done = mapOf(1 to MilsatArcGis.SENT, 9 to MilsatArcGis.REJECTED)
-        assertEquals(done, MilsatArcGis.parseDone(MilsatArcGis.formatDone(done)))
-        assertTrue(MilsatArcGis.parseDone("garbage").isEmpty())
-        assertTrue(MilsatArcGis.parseDone(null).isEmpty())
+        val answers = mapOf(1 to MilsatArcGis.Answer(MilsatArcGis.SENT, "ab"), 9 to MilsatArcGis.Answer(MilsatArcGis.REJECTED))
+        assertEquals(answers, MilsatArcGis.parseAnswers(MilsatArcGis.formatAnswers(answers)))
+        assertEquals(mapOf(3 to MilsatArcGis.Answer(MilsatArcGis.SENT)), MilsatArcGis.parseAnswers("""{"3":"sent"}"""))
+        assertTrue(MilsatArcGis.parseAnswers("garbage").isEmpty())
+        assertTrue(MilsatArcGis.parseAnswers(null).isEmpty())
     }
 
     @Test fun aNonFiniteAreaDoesNotBreakSaving() {
@@ -134,5 +138,38 @@ class MilsatArcGisTest {
         assertEquals("ab12cd34-3", attributes.getString("CASE_KEY"))
         assertEquals("1889249", attributes.getString("FRAME"))
         assertEquals(99.0, attributes.getDouble("AREA_M2"), 0.0)
+    }
+
+    @Test fun columnRenamesAndDryRunAreRead() {
+        val c = MilsatArcGisConfig.parse("""{"arcgis":{"cases":{"layerUrl":"$layer","columns":{"ST_NAME":" OWNER ","X":"","Y":"  ","Z":5},"dryRun":true}}}""", "")!!
+        assertEquals(mapOf("ST_NAME" to "OWNER"), c.columns)
+        assertTrue(c.dryRun)
+        val plain = MilsatArcGisConfig.parse("""{"arcgis":{"layerUrl":"$layer"}}""", "")!!
+        assertTrue(plain.columns.isEmpty())
+        assertEquals(false, plain.dryRun)
+    }
+
+    @Test fun theCaseKeyIsFoundThroughItsPadding() {
+        val keys = MilsatArcGis.keysByRecord(listOf("0006", "0007", "07"))
+        assertEquals("0007", keys["7"])
+        assertNull(keys["8"])
+    }
+
+    @Test fun theAnswersTravelInTheEdit() {
+        val e = MilsatArcGis.edit(MilsatRecords.Record(7, "", polygon), "abc", mapOf("NAME" to africa.milsat.loci.core.arcgis.ArcGisValue.Text("x")))
+        assertEquals(mapOf<String, Any?>("NAME" to africa.milsat.loci.core.arcgis.ArcGisValue.Text("x")), e.extra)
+    }
+
+    @Test fun formItemsWithNoColumnAreNamed() {
+        assertNull(MilsatArcGis.unmatchedSummary(emptyList()))
+        assertEquals("1 not sent, no column: ST_NMAE", MilsatArcGis.unmatchedSummary(listOf("ST_NMAE")))
+        assertEquals("5 not sent, no column: A, B, C (+2 more)", MilsatArcGis.unmatchedSummary(listOf("A", "B", "C", "D", "E")))
+    }
+
+    @Test fun aFailedCheckPutsEachProblemOnItsOwnLine() {
+        fun report(n: Int) = ArcGisCheckReport((1..n).map { ArcGisProblem(null, "C$it", ArcGisProblemKind.WRONG_TYPE, ArcGisSeverity.ERROR, "Problem $it.") } +
+            ArcGisProblem(null, "W", ArcGisProblemKind.MAY_NOT_FIT, ArcGisSeverity.WARNING, "A warning."), emptyMap(), emptyList())
+        assertEquals(listOf("ArcGIS check failed, nothing sent:", "Problem 1."), MilsatArcGis.checkSummary(report(1)).lines())
+        assertEquals(listOf("ArcGIS check failed, nothing sent, first 3 of 5 problems:", "Problem 1.", "Problem 2.", "Problem 3."), MilsatArcGis.checkSummary(report(5)).lines())
     }
 }

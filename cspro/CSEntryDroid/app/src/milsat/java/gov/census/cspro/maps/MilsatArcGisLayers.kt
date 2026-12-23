@@ -1,7 +1,19 @@
 package gov.census.cspro.maps
 
+import africa.milsat.loci.core.arcgis.ArcGisApp
+import africa.milsat.loci.core.arcgis.ArcGisAppTransport
+import africa.milsat.loci.core.arcgis.ArcGisTransport
 import org.json.JSONObject
 import java.net.URI
+
+/** The client id and secret of an app registered with ArcGIS, from milsat.json. Either may still be missing here; [transport] refuses that. */
+class MilsatArcGisSignIn(val clientId: String, private val clientSecret: String, val tokenUrl: String?) {
+    override fun toString(): String = "MilsatArcGisSignIn(${tokenUrl ?: ArcGisApp.ONLINE_TOKEN_URL})"
+
+    /** The form names both the layer and the secret, so its layer's host may have the token. */
+    fun transport(base: ArcGisTransport, layerUrl: String): ArcGisTransport =
+        ArcGisAppTransport(ArcGisApp(clientId, clientSecret, tokenUrl ?: ArcGisApp.ONLINE_TOKEN_URL, setOfNotNull(runCatching { URI(layerUrl).host }.getOrNull())), base)
+}
 
 /** Reads layers and tokens out of the "arcgis" object of milsat.json, the same way for cases and frames. */
 object MilsatArcGisLayers {
@@ -27,6 +39,18 @@ object MilsatArcGisLayers {
         if (block.has("token") && block.opt("token") is String) return str(block, "token")
         if (arcgis.has("token") && arcgis.opt("token") is String) return str(arcgis, "token")
         return buildToken.trim().ifEmpty { null }?.takeIf { hostAllowed(layerUrl, buildHosts) }
+    }
+
+    /** The block's own client id and secret, else those of `arcgis` unless the block has a token of its own. Null when neither names one. */
+    fun signIn(arcgis: JSONObject, block: JSONObject): MilsatArcGisSignIn? {
+        fun names(json: JSONObject) = json.opt("clientId") is String || json.opt("clientSecret") is String
+        val from = when {
+            names(block) -> block
+            block.opt("token") is String -> return null
+            names(arcgis) -> arcgis
+            else -> return null
+        }
+        return MilsatArcGisSignIn(str(from, "clientId").orEmpty(), str(from, "clientSecret").orEmpty(), str(from, "tokenUrl") ?: str(arcgis, "tokenUrl"))
     }
 
     fun hostAllowed(url: String, hosts: String): Boolean {
