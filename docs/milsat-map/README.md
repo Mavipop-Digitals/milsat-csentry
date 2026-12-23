@@ -120,6 +120,55 @@ Add a small file called `milsat.json` next to the form. Every line is optional.
 | `geometry` | `point`, `line` or `polygon` | `point` |
 | `enforceGeofencing` | `true` (must be inside the frame) or `false` | `true` |
 
+### Use your own ArcGIS
+
+A form can load its frames from your organisation's ArcGIS, send each saved case to it, or both. The person using the phone follows the same steps as above. Without these settings, frames come from LOCI and nothing is sent.
+
+**Load frames from ArcGIS.** Name the layer that holds the frames, and the column with each frame's ID:
+
+```json
+{
+  "geometry": "point",
+  "arcgis": {
+    "frames": {
+      "layerUrl": "https://services.arcgis.com/<org>/arcgis/rest/services/Frames/FeatureServer/1",
+      "idField": "FRAME_ID"
+    }
+  }
+}
+```
+
+The user types an ID from that layer in **Frames**, and its outline appears on the map. A form that used LOCI frames before asks for frames again, because each source keeps its own list.
+
+<img src="images/10-arcgis-frame.jpg" alt="Frame 74105 from an ArcGIS layer outlined in blue, with a point placed inside it" width="270" />
+
+The number at the end of the address picks the layer. One service often holds several layers, such as wards and enumeration areas, that use the same IDs for different places. If the wrong place appears, check that number first.
+
+**Send cases to ArcGIS.** Add a `cases` block next to `frames`, and set `caseIdIsRecordNumber`:
+
+```json
+{
+  "geometry": "point",
+  "caseIdIsRecordNumber": true,
+  "arcgis": {
+    "cases": {
+      "layerUrl": "https://services.arcgis.com/<org>/arcgis/rest/services/Cases/FeatureServer/0",
+      "keyField": "CASE_KEY"
+    }
+  }
+}
+```
+
+When a case is saved, its shape goes to the layer, together with the answers that have a column of the same name. A short message says how many were sent.
+
+<img src="images/11-sent-to-arcgis.png" alt="The list of cases with the message 1 sent to ArcGIS" width="270" />
+
+- With no connection, cases wait on the phone. They are sent the next time the list of cases opens with a connection.
+- A case you edit is sent again and updates its own row. A case you delete stays in ArcGIS.
+- `caseIdIsRecordNumber` needs a form that uses the record number as its case ID. The technical notes show the form logic.
+
+A layer that is not public also needs a token or a client ID and secret. Those settings, matching form items to columns, and a trial run that sends nothing are in the [technical notes](technical.md#sending-cases-to-arcgis).
+
 ### Get the form onto the phone
 
 CSEntry on Android runs **compiled forms** (`.pen` files). They are made with the Windows version of CSPro, then sent to the phone the usual CSEntry way: from the app menu, **Add Application**, then CSWeb server, Dropbox, FTP server or a QR code.
@@ -142,4 +191,4 @@ The team has a sample form, **Milsat Listing test**, that already uses the map s
 - You place a **point**. Moving an existing marker and editing a shape's corners are not available yet.
 - Frames are saved **on the phone**, per form. Reinstalling the app clears them.
 - The frames are loaded each time you tap **Add**, so you need a connection at that moment.
-- The app does not show where the frames come from.
+- The app does not show where the frames come from. It can be LOCI or your organisation's own ArcGIS; the steps are the same.

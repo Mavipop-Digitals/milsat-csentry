@@ -70,9 +70,9 @@ CSEntry finds the package by its `.pff`. `milsat.json` is not named in the `.pff
 | `enforceGeofencing` | `true`, `false` | `true` | `true`: a shape is only accepted inside a frame, and only after the device location is known. `false`: those checks are skipped. Use `false` for testing only. |
 | `caseIdIsRecordNumber` | `true`, `false` | `false` | `true`: the form uses `milsat.recordId` as its case ID, so the case list can show each case's shape on the map and the add map shows the earlier shapes. Leave it `false` for forms with their own ID scheme. |
 
-A missing file, bad JSON, a wrong value or an unknown key all fall back to the defaults. Nothing else is read from this file.
+A missing file, bad JSON, a wrong value or an unknown key all fall back to the defaults for these three keys. The only other key that is read is `arcgis`, described under [Sending cases to ArcGIS](#sending-cases-to-arcgis). A wrong value there, such as a bad layer address, is reported instead of ignored.
 
-What is **not** in `milsat.json`: the frames. Frame IDs are typed by the user from the case list menu (Frames), kept per form on the device, and can be several, separated by commas.
+What is **not** in `milsat.json`: the frames. Frame IDs are typed by the user from the case list menu (Frames), kept on the device, per form and per source (LOCI, or one ArcGIS layer and ID field), and can be several, separated by commas.
 
 ## How the map step meets the form
 
@@ -150,13 +150,30 @@ A form can also send its shapes to an ArcGIS feature layer. Add an `arcgis` obje
 
 | Key | Default | Controls |
 | --- | --- | --- |
-| `layerUrl` | none | The layer to send to. Without it nothing is sent. Must be `https://…/FeatureServer/<n>`. |
+| `layerUrl` | none | The layer to send to. Without it, or a `layer` number on a `serviceUrl` (below), nothing is sent. Must be `https://…/FeatureServer/<n>`. |
 | `token` | the build's token | An ArcGIS access token or API key. Optional here: the build can carry one instead (below). |
+| `clientId`, `clientSecret` | none | Signs in as an app registered with ArcGIS, in place of a token. The app gets its own tokens and renews them. |
+| `tokenUrl` | ArcGIS Online | Where to get those tokens. For ArcGIS Enterprise: `https://<host>/<portal>/sharing/rest/oauth2/token`. |
 | `keyField` | `CASE_KEY` | The text field that holds each case's key. |
 | `frameIdField`, `areaField`, `lengthField` | none | Fields that get the frame ID, the area in square metres and the length in metres. A field that is left out is not sent. |
 | `objectIdField` | `OBJECTID` | The layer's object ID field. |
 
-The token is not entered on the phone. It comes from `arcgis.token` in the `arcgis` object of `milsat.json`, or else from the build: put `arcgis.token=<token>` in `local.properties` (or pass `-Parcgis.token=…`) when building the Milsat flavor. A token in `milsat.json` travels in the package to every phone, so prefer a key limited to this layer.
+The token is not entered on the phone. It comes from `arcgis.token` in the `arcgis` object of `milsat.json`, or else from the build: put `arcgis.token=<token>` in `local.properties` (or pass `-Parcgis.token=…`) when building the Milsat flavor. A token in `milsat.json` travels in the package to every phone, so prefer a key limited to this layer. The same goes for `clientSecret`: anyone who has the package can read it. Register an ArcGIS app that can reach only the layers this form uses.
+
+`clientId`, `clientSecret` and `tokenUrl` go in the `arcgis` object for every layer, or in the `cases` or `frames` block for that one. A block's own `token` is used in place of a client id set for every layer. If one block has both, the client id is used. When a client id or secret is set, the build's token is not used.
+
+### Matching form items to layer columns
+
+When `arcgis` (or `arcgis.cases`) names a layer, each case's answers travel with its shape. An item in the form's dictionary goes to the layer column with the same name, ignoring case. Only single-answer text and numeric items on the first level are read; repeating items, other kinds and deeper levels are not.
+
+Before anything is sent, the form is checked against the layer's columns. If an item has the wrong type (text in a number column, a decimal in a whole-number column), is longer than the column, or the layer has a required column the form lacks, the toast lists the problem and nothing is sent. Then each case is checked again with its own values. A case that fails is marked refused, and the toast shows the first reason. It is sent once it is corrected. An item with no column of its name is not sent; the toast after a send names the first three, so a misspelled name is seen.
+
+Two optional keys in the `cases` block:
+
+| Key | Default | Controls |
+| --- | --- | --- |
+| `columns` | none | Renames an item to a column when the names differ: `{ "ST_NAME": "OWNER" }`. It wins over the name match. |
+| `dryRun` | `false` | When `true`, checks the form against the layer and reports, and sends nothing. |
 
 ### Layers on one service
 
@@ -184,7 +201,22 @@ By default a form's frames come from LOCI. With an `arcgis.frames` block they co
 | `idField` | `frame_id` | The field that holds each frame's ID. |
 | `token` | the `arcgis` token, else the build's | Optional. `""` means no token, for a layer that is public. |
 
-`frames` works on its own, without a cases layer. The user still types frame IDs; the app asks the layer for those IDs (200 at a time), shows their polygons and refuses points outside them. An ID the layer has no polygon for is reported and skipped. Leading zeros and letter case are ignored when matching. If the ID field is numeric, the app asks again without quotes, for the IDs that are numbers.
+```json
+{
+  "geometry": "point",
+  "arcgis": {
+    "frames": {
+      "layerUrl": "https://services.arcgis.com/<org>/arcgis/rest/services/Frames/FeatureServer/1",
+      "idField": "FRAME_ID",
+      "token": ""
+    }
+  }
+}
+```
+
+<img src="images/10-arcgis-frame.jpg" alt="Frame 74105 from an ArcGIS layer outlined in blue, with a point placed inside it" width="270" />
+
+`frames` works on its own, without a cases layer. The user still types frame IDs; the app asks the layer for those IDs (200 at a time), shows their polygons and refuses points outside them. An ID the layer has no polygon for is reported and skipped. When the app compares the answer with what was typed, it ignores letter case, and leading zeros in IDs that are all digits. The layer is asked for the ID as it was typed, so a text field must hold it that way. If the ID field is numeric, the app asks again without quotes, for the IDs that are numbers. Layers on one service can use the same IDs for different places, so check the layer number when the wrong outline appears.
 
 ### Which token goes where
 
@@ -193,10 +225,18 @@ A token in `milsat.json` is the form's own and goes to the layer it names. The b
 How it works:
 
 - It runs when the case list loads, and only for forms with `"caseIdIsRecordNumber": true`. A shape is sent once its case is saved, so a case that was cancelled is never sent.
-- Each shape is sent with the frame ID, area and length, under the key `<install id>-<record number>`. The install id is made once per phone and form, so two phones never send the same key. Case answers in the form are not sent, only what the map step captured.
+- Each shape is sent with the frame ID, area and length, under the key `<install id>-<record number>`. The install id is made once per phone and form, so two phones never send the same key. The answers that match a column are sent with it (see "Matching form items to layer columns").
+- An edited case is sent again and updates its own row. The app keeps a fingerprint of what each case sent (answers, shape, frame, layer and column names) and compares it each time the case list loads. When nothing changed, no request is made.
+- An answer that was emptied is emptied on the layer too. A column that cannot be empty and has a default keeps the value it has.
+- After an update from a version that kept no fingerprints, every case is sent once more, as an update.
+- A case deleted in CSEntry stays on the layer. A column added to the layer later is filled only for cases that are sent after that.
 - Sending again is safe: a key that the layer already holds is updated, never added twice.
 - Without a connection, shapes wait and are tried again the next time the case list loads. A short message shows how many were sent, refused or are waiting.
-- A shape the layer refuses is not tried again. If the layer refuses the token, everything waits until the build or `milsat.json` has a new one.
+
+  <img src="images/11-sent-to-arcgis.png" alt="The list of cases with the message 1 sent to ArcGIS" width="270" />
+
+- A case the layer refuses is tried again when it is corrected, and once each time the app starts, in case the layer was put right. If the layer refuses the token or the client secret, everything waits until the build or `milsat.json` has a new one.
+- Cases are read on CSEntry's own engine thread, one at a time. If the engine is busy for 10 seconds, the rest are left for the next time the list loads.
 - The layer must be reachable over https.
 
 ## Delivering a package
