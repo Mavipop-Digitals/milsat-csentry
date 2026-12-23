@@ -167,6 +167,27 @@ When a case is saved, its shape goes to the layer, together with the answers tha
 - A case you edit is sent again and updates its own row. A case you delete stays in ArcGIS.
 - `caseIdIsRecordNumber` needs a form that uses the record number as its case ID. The technical notes show the form logic.
 
+**Use a different address for each.** The frames and the cases do not have to be in the same place. `frames` has its own `layerUrl` and `cases` has its own, and they can be on different services or belong to different organisations:
+
+```json
+{
+  "geometry": "point",
+  "caseIdIsRecordNumber": true,
+  "arcgis": {
+    "frames": {
+      "layerUrl": "https://services.arcgis.com/<org>/arcgis/rest/services/Frames/FeatureServer/1",
+      "idField": "FRAME_ID"
+    },
+    "cases": {
+      "layerUrl": "https://services.arcgis.com/<other org>/arcgis/rest/services/Cases/FeatureServer/0",
+      "keyField": "CASE_KEY"
+    }
+  }
+}
+```
+
+If you leave out `frames`, frames come from LOCI and only the cases go to ArcGIS. If you leave out `cases`, only the frames come from ArcGIS. The app reads frames and sends cases. It does not show other ArcGIS layers, such as buildings, on the map.
+
 A layer that is not public also needs a token or a client ID and secret. Those settings, matching form items to columns, and a trial run that sends nothing are in the [technical notes](technical.md#sending-cases-to-arcgis).
 
 ### Get the form onto the phone

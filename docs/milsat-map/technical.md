@@ -189,6 +189,27 @@ Frames, cases and any other layer can sit on one ArcGIS service, each with its o
 }
 ```
 
+When the frames and the cases are on different services or servers, leave out `serviceUrl` and give each block its own `layerUrl`. Each block can also have its own `token`, or its own `clientId` and `clientSecret`:
+
+```json
+{
+  "geometry": "point",
+  "caseIdIsRecordNumber": true,
+  "arcgis": {
+    "frames": {
+      "layerUrl": "https://services.arcgis.com/<org>/arcgis/rest/services/Frames/FeatureServer/1",
+      "idField": "FRAME_ID",
+      "token": "<token for the frames layer>"
+    },
+    "cases": {
+      "layerUrl": "https://services.arcgis.com/<other org>/arcgis/rest/services/Cases/FeatureServer/0",
+      "keyField": "CASE_KEY",
+      "token": "<token for the cases layer>"
+    }
+  }
+}
+```
+
 Each block takes either `layer` (a number on `serviceUrl`) or a full `layerUrl`, so a layer on another service works too. The older form, with `layerUrl` and the field keys directly under `arcgis`, still sends cases. Layers are named by number only; a name is not looked up.
 
 ### Loading frames from ArcGIS
