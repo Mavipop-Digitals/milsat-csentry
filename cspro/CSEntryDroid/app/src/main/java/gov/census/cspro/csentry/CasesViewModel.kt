@@ -36,6 +36,9 @@ class CasesViewModel constructor(application: Application) : AndroidViewModel(ap
             return m_filteredSortedCases
         }
 
+    val allCases: List<CaseSummary>
+        get() = m_cases.value.orEmpty()
+
     val mapLiveData: LiveData<MapData?>
         get() {
             return m_mapLiveData

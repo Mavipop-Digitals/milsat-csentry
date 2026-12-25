@@ -32,6 +32,7 @@ import gov.census.cspro.util.EdgeToEdgeUtils;
 public class MapsActivity extends AppCompatActivity implements
     MapListFragment.OnFragmentInteractionListener,
     IMapEventListener,
+    MapSnapshotter,
     ErrorDialogFragment.OnErrorFragmentDismissed
 {
     private static final String SEARCH_TEXT = "SEARCH_TEXT";
@@ -327,6 +328,7 @@ public class MapsActivity extends AppCompatActivity implements
         }
     }
 
+    @Override
     public void saveSnapshot(String imagePath)
     {
         getMapFragment().saveSnapshot(imagePath);

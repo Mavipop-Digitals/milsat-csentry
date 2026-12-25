@@ -58,7 +58,7 @@ public class MapManager
 
         if (needToStartActivity) {
             // Current activity is not map, start activity
-            Intent intent = new Intent(currentActivity, MapsActivity.class);
+            Intent intent = MapScreenLauncherProvider.get().showMapIntent(currentActivity);
             currentActivity.startActivity(intent);
         }
     }
@@ -98,9 +98,8 @@ public class MapManager
             if (newTop == null)
             {
                 // No more maps, end the activity
-                MapsActivity mapsActivity = (MapsActivity) currentActivity;
                 m_hideMapCompletedListener = listener;
-                mapsActivity.finish();
+                currentActivity.finish();
             } else
             {
                 // Top map was hidden, show new top
@@ -150,8 +149,7 @@ public class MapManager
 
         else
         {
-            MapsActivity mapsActivity = (MapsActivity) currentActivity;
-            mapsActivity.saveSnapshot(imagePath);
+            ((MapSnapshotter) currentActivity).saveSnapshot(imagePath);
         }
     }
 }

@@ -26,6 +26,7 @@ import gov.census.cspro.maps.*
 
 class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListener {
     private var m_listAdapter: CaseListAdapter? = null
+    private var m_lastListedCases: List<CaseSummary>? = null
     private var m_applicationName: String? = null
     private lateinit var m_searchMenuItem: MenuItem
     private var m_listener: OnFragmentInteractionListener? = null
@@ -129,11 +130,29 @@ class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListe
                 popup.show()
             }
         })
+        if (MapScreenLauncherProvider.get().hasRecordsMap()) {
+            m_listAdapter?.setItemOnMoreClickListener(object : CaseListAdapter.OnItemClickListener {
+                override fun OnClick(caseSummary: CaseSummary, view: View?) {
+                    val popup = PopupMenu(context, view)
+                    popup.menu.add(0, R.id.menuitem_cases_view_map, 0, R.string.menu_cases_list_view_on_map)
+                    popup.setOnMenuItemClickListener {
+                        activity?.let { host -> MapScreenLauncherProvider.get().viewRecordsOnMap(host, m_viewModel?.allCases.orEmpty(), caseSummary) }
+                        true
+                    }
+                    popup.show()
+                }
+            })
+        }
         m_viewModel = activity?.let { ViewModelProvider(it).get(CasesViewModel::class.java) }
         m_viewModel?.cases?.observe(viewLifecycleOwner) {
             it?.let {cases->
                 m_listAdapter?.setCases(cases)
                 updateTitleInformation(cases.size)
+                val all = m_viewModel?.allCases
+                if (all != null && all !== m_lastListedCases) {
+                    m_lastListedCases = all
+                    activity?.let { host -> MapScreenLauncherProvider.get().casesListed(host, all) }
+                }
             }
 
         }
@@ -180,6 +199,8 @@ class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListe
         searchView.setOnQueryTextListener(this)
         menu.findItem(R.id.menuitem_cases_sync).isVisible = EngineInterface.getInstance().HasSync()
         menu.findItem(R.id.menuitem_cases_help).isVisible = EngineInterface.GetSystemSettingBoolean(SystemSettings.MenuHelp, true)
+        menu.findItem(R.id.menuitem_cases_frames).isVisible = MapScreenLauncherProvider.get().hasFramesMenu()
+        menu.findItem(R.id.menuitem_cases_view_map).isVisible = MapScreenLauncherProvider.get().hasRecordsMap()
     }
 
     @Deprecated("Deprecated in Java")
@@ -205,6 +226,14 @@ class CasesFragment : Fragment(), SearchView.OnQueryTextListener, IMapEventListe
             }
             R.id.menuitem_cases_sync -> {
                 syncApp()
+                return true
+            }
+            R.id.menuitem_cases_frames -> {
+                activity?.let { MapScreenLauncherProvider.get().editFrames(it) }
+                return true
+            }
+            R.id.menuitem_cases_view_map -> {
+                activity?.let { MapScreenLauncherProvider.get().viewRecordsOnMap(it, m_viewModel?.allCases.orEmpty(), null) }
                 return true
             }
             R.id.menuitem_cases_help -> {

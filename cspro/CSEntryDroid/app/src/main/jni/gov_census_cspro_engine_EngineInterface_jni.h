@@ -490,6 +490,13 @@ JNIEXPORT void JNICALL Java_gov_census_cspro_engine_EngineInterface_GetParadataC
 
 /*
 * Class:     gov_census_cspro_engine_EngineInterface
+* Method:    SetUserSetting
+*/
+JNIEXPORT void JNICALL Java_gov_census_cspro_engine_EngineInterface_SetUserSetting
+  (JNIEnv* pEnv, jobject object, jlong nativeReference, jstring key, jstring value);
+
+/*
+* Class:     gov_census_cspro_engine_EngineInterface
 * Method:    GetSystemSettingString
 */
 JNIEXPORT jstring JNICALL Java_gov_census_cspro_engine_EngineInterface_GetSystemSettingString
